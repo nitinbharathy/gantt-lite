@@ -106,5 +106,11 @@ Run once in Chrome or Edge after step 3.
 - Delete and Backspace delete the selected item, but not while typing in a field.
 - Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y work; a drag is one undo step; undoing back to the saved state clears "Unsaved changes".
 - Save writes `roadmap.js` and it reloads identically; Export and Discard work.
+- Open, Save, New, Autosave (Chrome or Edge, real files). Not covered by `test/smoke.html`:
+  - Open a `roadmap.js` with the Open button. Reload the page: it shows that file, with "Opened <name>" in the status. (If the browser asks for permission again, a "Reopen <name>" button shows; click it.)
+  - Tick Autosave, edit a bar, wait 2 s: the file on disk changes (check its modified time or open it in an editor). Untick it: edits stay "Unsaved changes" until Save.
+  - With Autosave on, edit `roadmap.js` in a text editor and save it, then edit in the page: the status reads "File changed on disk. Not saved...", Autosave is off and the file is untouched. Save asks to confirm before overwriting.
+  - New, edit, Save: the picker asks where to create the file, the file starts with the one-line header comment, and the second Save does not ask again. Open the new file in a text editor to check it.
+  - Open a file with a stray code line (`const title=fetch("x");`): an error shows and the chart is unchanged.
 - `editable=false` hides all editing.
 - Open from `file://` (no server) to confirm the script-tag loading still works.

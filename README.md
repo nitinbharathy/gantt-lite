@@ -43,6 +43,16 @@ Set `const editable=true` in `roadmap.js`, then click **Edit** in the top right.
 
 Save rewrites everything from the `const editable` line down, so keep the comment header above it.
 
+## Open, Save, New, Autosave
+
+Chrome or Edge only (they need the File System Access API). Other browsers can still use **Export**.
+
+- **Open** (top right, in view and edit mode) picks a `roadmap.js` file, reads it without running it, and shows it. A file with code in it, or a syntax error, is refused with a message and the page is left as it was. If you have unsaved changes it asks first.
+- **Save** writes back to the same file, so you pick it once. The comment header above `const editable` is kept as it is. With no file chosen yet, Save asks for one.
+- The page remembers the last opened or saved file. On the next visit it shows that file instead of the `roadmap.js` next to the page. If the browser wants permission again, a **Reopen <name>** button appears; click it. If remembering is not possible (for example on some `file://` setups) the page simply shows `roadmap.js` as before.
+- **New** (edit mode) starts an empty plan: one lane, the current types, months and quarters kept. The first Save asks where to create the file and adds a short header comment pointing to `ROADMAP-FORMAT.md`.
+- **Autosave** (edit mode checkbox) saves 1.5 s after your last change to the file you opened or saved. It never asks for a file by itself. Your choice is remembered. Before each write it checks the file has not changed since the page last read or wrote it (for example someone or an LLM edited `roadmap.js`). If it has, nothing is written, Autosave turns off and the status reads "File changed on disk. Not saved. Reload (Discard) or Save to overwrite". **Save** then overwrites after a confirmation; **Discard** reloads.
+
 ## Notes
 
 - A page opened from `file://` can't know its own folder, so the Save picker may not start there. The browser remembers the last folder after the first use.
