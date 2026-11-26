@@ -333,18 +333,40 @@ ob.onclick=async()=>{
   if(await loadHandle(h,true))idbPut(h);
  }catch(err){if(err.name!="AbortError")st.textContent="Open failed: "+err.message}
 };
-document.getElementById("sv").onclick=async()=>{
+const HDR="// Roadmap data. Format and rules: see ROADMAP-FORMAT.md\n"; // comment header for a file created by Save (New plan)
+let isNew=false,saving=false; // isNew: a New plan with no file yet, so the first Save asks where to create it
+// write the plan to fh (asking for a file first if there is none). The comment header above "const editable=" is kept as it is in the file.
+async function save(){
+ if(saving)return;saving=true;
+ let picked=false;
  try{
-  if(!window.showOpenFilePicker){st.textContent="Browser can't save to file. Use Copy (or Chrome/Edge)";return}
-  let picked=false;
-  if(!fh){[fh]=await showOpenFilePicker({id:"irm-roadmap",types:PICK_TYPES});picked=true}
-  const old=await (await fh.getFile()).text(),k=old.indexOf("const editable=");
-  if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;return}
-  const w=await fh.createWritable();await w.write(old.slice(0,k)+ser());await w.close();
-  mark(false);st.textContent="Saved";
+  let fresh=false;
+  if(!fh){
+   if(isNew){
+    if(!window.showSaveFilePicker){st.textContent="Browser can't save to file. Use Export (or Chrome/Edge)";return}
+    fh=await showSaveFilePicker({suggestedName:"roadmap.js",id:"irm-roadmap",types:PICK_TYPES});fresh=true;
+   }else{
+    if(!window.showOpenFilePicker){st.textContent="Browser can't save to file. Use Export (or Chrome/Edge)";return}
+    [fh]=await showOpenFilePicker({id:"irm-roadmap",types:PICK_TYPES});
+   }
+   picked=true;
+  }
+  let head=HDR;
+  if(!fresh){
+   const old=await (await fh.getFile()).text(),k=old.indexOf("const editable=");
+   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;return}
+   head=old.slice(0,k);
+  }
+  commit();const s0=snap0(),text=head+ser(); // commit first so a pending typing step is not lost by marking this state as saved
+  const w=await fh.createWritable();await w.write(text);await w.close();
+  if(await (await fh.getFile()).text()!==text)throw new Error("the file does not hold what was written");
+  isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
+  st.textContent=dirty?"Saved (changes since then are unsaved)":"Saved";
   if(picked)idbPut(fh);
- }catch(err){if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
-};
+ }catch(err){if(picked&&fh)fh=null;if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
+ finally{saving=false}
+}
+document.getElementById("sv").onclick=save;
 // on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
 (async()=>{
  try{
