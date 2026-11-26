@@ -174,19 +174,27 @@ return text=>{
 })();
 </script>
 <script>
-document.title=title;document.getElementById("h").textContent=title;
-const {model,warnings}=normalize({title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes});
-warnings.forEach(w=>console.warn(w));
-const {W,RH,mw,x}=ganttLayout(model),END=model.END;
 const esc=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+// model and the values derived from the layout are replaced when a file is opened (setModel); lanes and kinds stay the same objects
+let model,W,RH,mw,x,END;
+function setModel(raw){
+const n=normalize(raw);n.warnings.forEach(w=>console.warn(w));
+model=n.model;({W,RH,mw,x}=ganttLayout(model));END=model.END;
+}
 function refreshKinds(){ // rebuild the legend from `kinds` (also called by the types editor)
 document.getElementById("lg").innerHTML=Object.values(model.kinds).map(v=>`<span><i class="sw" style="background:${v[1]}"></i>${esc(v[0])}</span>`).join("")
 +`<span><i class="sw" style="background:${model.msColor};transform:rotate(45deg) scale(.8)"></i>Milestone</span>`
 +`<span><i class="sw" style="border:1.5px dashed #6B7280;background:rgba(107,114,128,.18)"></i>Dashed = plan not final (TBC)</span>`
 +model.legend.map(t=>`<span>${esc(t)}</span>`).join("");
 }
-document.getElementById("lb").innerHTML=`<input type="checkbox" id="lt" checked>${esc(model.lullLabel)}`;
+function chrome(){ // page heading, title, lull checkbox label and legend from the model
+document.title=model.title;document.getElementById("h").textContent=model.title;
+const was=document.getElementById("lt");
+document.getElementById("lb").innerHTML=`<input type="checkbox" id="lt"${was&&!was.checked?"":" checked"}>${esc(model.lullLabel)}`;
 refreshKinds();
+}
+setModel({title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes});
+chrome();
 const cw=document.getElementById("cw");
 let typesOpen=false; // types editor panel open (while editing)
 let sel=null; // selected item (while editing)
@@ -198,7 +206,7 @@ render();
 
 const tip=document.getElementById("tip");
 const ls=document.getElementById("ls"),lg=document.getElementById("lg");ls.addEventListener("click",()=>{const o=lg.style.display=="none";lg.style.display=o?"flex":"none";ls.textContent=o?"Hide legend":"Show legend"});
-document.getElementById("lt").addEventListener("change",e=>document.querySelectorAll(".lull").forEach(g=>g.style.display=e.target.checked?"":"none"));
+document.getElementById("lb").addEventListener("change",e=>{if(e.target.id=="lt")document.querySelectorAll(".lull").forEach(g=>g.style.display=e.target.checked?"":"none")}); // the label's contents are rebuilt by chrome()
 let dragging=false;
 cw.addEventListener("mousemove",e=>{
  const g=e.target.closest("g[data-t]");
@@ -211,8 +219,9 @@ cw.addEventListener("mouseleave",()=>tip.style.display="none");
 const J=JSON.stringify;
 const itemStr=i=>`{t:${J(i.t)},k:${J(i.k)},s:[${i.s[0]},${i.s[1]}],d:${J(i.d||"")}${i.ms?",ms:1":""}${i.tbc?",tbc:1":""}}`;
 // everything from "const editable" down is regenerated; the comment header above it is kept as is
-const ser=()=>`const editable=${editable};\nconst title=${J(title)};\nconst kinds=${J(kinds)};\nconst msColor=${J(msColor)};\nconst startDate=${J(startDate)};\nconst legend=${J(legend)};\nconst lullLabel=${J(lullLabel)};\nconst months=${J(months)};\nconst quarters=${J(quarters)};\n// lulls    : [startWeek, endWeek, label]. Calendar lulls drawn as a hatched band across all lanes.\nconst lulls=${J(lulls)};\nconst lanes=[\n`
- +lanes.map(l=>` {n:${J(l.n)},${l.info?`info:${J(l.info)},`:""}items:[\n`+l.items.map(i=>"  "+itemStr(i)).join(",\n")+"]}").join(",\n")+"\n];\n";
+const ser=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,lulls}=model; // model, not the roadmap.js constants, so an opened file is saved as itself
+ return `const editable=${editable};\nconst title=${J(title)};\nconst kinds=${J(kinds)};\nconst msColor=${J(msColor)};\nconst startDate=${J(startDate)};\nconst legend=${J(legend)};\nconst lullLabel=${J(lullLabel)};\nconst months=${J(months)};\nconst quarters=${J(quarters)};\n// lulls    : [startWeek, endWeek, label]. Calendar lulls drawn as a hatched band across all lanes.\nconst lulls=${J(lulls)};\nconst lanes=[\n`
+ +lanes.map(l=>` {n:${J(l.n)},${l.info?`info:${J(l.info)},`:""}items:[\n`+l.items.map(i=>"  "+itemStr(i)).join(",\n")+"]}").join(",\n")+"\n];\n"};
 
 /* ---------- editing (feature flag: editable in roadmap.js; view mode until Edit is clicked) ---------- */
 if(editable){
@@ -223,7 +232,8 @@ const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp">Export</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
-ta.prepend(ub);ta.append(tyb);ta.append(eb);document.body.append(ta);
+const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.title="Open a roadmap.js file. Save then writes back to the same file";
+ta.prepend(ub);ta.append(tyb);ta.append(ob);ta.append(eb);document.body.append(ta);
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -271,16 +281,80 @@ upd();
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
 document.getElementById("cp").onclick=async()=>{await navigator.clipboard.writeText(ser());st.textContent="Copied. Paste over 'const editable' down in roadmap.js";st.className=""};
+/* ---------- files: Open, remembered handle, Save ---------- */
+const PICK_TYPES=[{description:"roadmap.js",accept:{"text/javascript":[".js"]}}];
+// the handle is kept in IndexedDB so the next page load can reopen the same file. Any failure (no IndexedDB on file://, handle not cloneable) is silent: no persistence.
+const idbRun=async f=>{let db;try{
+ db=await new Promise((res,rej)=>{const r=indexedDB.open("gantt-lite",1);r.onupgradeneeded=()=>r.result.createObjectStore("h");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("blocked"))});
+ return await new Promise((res,rej)=>{const t=db.transaction("h","readwrite"),q=f(t.objectStore("h"));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)});
+}catch(e){return null}finally{if(db)db.close()}};
+const idbPut=h=>idbRun(s=>h?s.put(h,"file"):s.delete("file"));
+const idbGet=()=>idbRun(s=>s.get("file"));
+// minimal shape check of parsed data, so a hand-edited file cannot break rendering. Returns an error text or "".
+const isArr=Array.isArray,isObj=v=>v&&typeof v=="object"&&!isArr(v),num2=a=>isArr(a)&&typeof a[0]=="number"&&typeof a[1]=="number";
+function checkData(d){
+ if(!isArr(d.lanes))return "lanes must be a list";
+ for(const l of d.lanes){if(!isObj(l)||!isArr(l.items))return "every lane needs a list of items";
+  for(const i of l.items)if(!isObj(i)||!num2(i.s))return `lane "${l.n}": every item needs s:[start,end]`}
+ if(d.kinds!==undefined&&!isObj(d.kinds))return "kinds must be an object";
+ if(d.kinds)for(const k in d.kinds)if(!isArr(d.kinds[k])||d.kinds[k].length<2)return `kinds.${k} must be [label,colour]`;
+ for(const k of ["months","legend","lulls","quarters"])if(d[k]!==undefined&&!isArr(d[k]))return k+" must be a list";
+ if((d.quarters||[]).some(q=>!isArr(q)||!num2(q.slice(1))))return "every quarter needs [label,start,end,phase,colour]";
+ if((d.lulls||[]).some(u=>!num2(u)))return "every lull needs [start,end,label]";
+ for(const k of ["title","msColor","lullLabel"])if(d[k]!==undefined&&typeof d[k]!="string")return k+" must be text";
+ if(d.startDate!=null&&typeof d.startDate!="string")return "startDate must be text";
+ return "";
+}
+// replace the whole plan. lanes and kinds are emptied and refilled in place (the editor and model share them)
+function applyData(d){
+ const nl=d.lanes.slice(),nk=Object.assign({},d.kinds||{}); // copies first: d may hold the live objects
+ lanes.length=0;lanes.push(...nl);
+ for(const k in kinds)delete kinds[k];Object.assign(kinds,nk);
+ setModel({title:d.title,kinds,msColor:d.msColor,startDate:d.startDate,legend:d.legend,lullLabel:d.lullLabel,months:d.months,quarters:d.quarters,lulls:d.lulls,lanes});
+ chrome();
+ clearTimeout(ct);ct=null;undoS=[];redoS=[];selAt=null;cur=snap0();saved=cur;
+ sel=null;selL=null;typesOpen=false;
+ setDirty(false);render();panel();
+}
+// read a handle, parse it, apply it and make it the file Save writes to. ask: confirm before replacing unsaved edits (else skip then)
+async function loadHandle(h,ask){
+ const text=await (await h.getFile()).text(),r=parseRoadmap(text),bad=r.error?r.error:checkData(r.data);
+ if(bad){st.textContent="Open failed: "+bad;st.className="";return false}
+ if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
+ fh=h;applyData(r.data);
+ st.textContent="Opened "+h.name+(r.warnings.length?" ("+r.warnings.length+" warning(s), see console)":"");
+ r.warnings.forEach(w=>console.warn(w));
+ return true;
+}
+ob.onclick=async()=>{
+ try{
+  if(!window.showOpenFilePicker){st.textContent="Browser can't open files. Use Chrome or Edge";return}
+  const [h]=await showOpenFilePicker({id:"irm-roadmap",mode:"readwrite",types:PICK_TYPES});
+  if(await loadHandle(h,true))idbPut(h);
+ }catch(err){if(err.name!="AbortError")st.textContent="Open failed: "+err.message}
+};
 document.getElementById("sv").onclick=async()=>{
  try{
   if(!window.showOpenFilePicker){st.textContent="Browser can't save to file. Use Copy (or Chrome/Edge)";return}
-  if(!fh)[fh]=await showOpenFilePicker({id:"irm-roadmap",types:[{description:"roadmap.js",accept:{"text/javascript":[".js"]}}]});
+  let picked=false;
+  if(!fh){[fh]=await showOpenFilePicker({id:"irm-roadmap",types:PICK_TYPES});picked=true}
   const old=await (await fh.getFile()).text(),k=old.indexOf("const editable=");
   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;return}
   const w=await fh.createWritable();await w.write(old.slice(0,k)+ser());await w.close();
   mark(false);st.textContent="Saved";
+  if(picked)idbPut(fh);
  }catch(err){if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
 };
+// on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
+(async()=>{
+ try{
+  const h=await idbGet();if(!h||!window.showOpenFilePicker)return;
+  if(await h.queryPermission({mode:"readwrite"})=="granted"){await loadHandle(h,false);return}
+  const b=document.createElement("button");b.textContent="Reopen "+h.name;b.title="The browser needs a click to allow access to the file again";
+  b.onclick=async()=>{try{if(await h.requestPermission({mode:"readwrite"})=="granted"){b.remove();await loadHandle(h,true)}}catch(err){st.textContent="Reopen failed: "+err.message}};
+  ub.after(b);
+ }catch(err){}
+})();
 cw.addEventListener("click",e=>{
  const g=e.target.closest("g.add");if(!editing||!g)return;
  const i={t:"New item",k:Object.keys(kinds)[0],s:[1,3],d:""};
