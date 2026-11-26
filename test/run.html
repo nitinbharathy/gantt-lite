@@ -194,6 +194,82 @@ test("round trip: ser() output gives back the sample data", async () => {
   eq(JSON.stringify(evalData(out)), JSON.stringify(await loadSample()));
 });
 
+// parseRoadmap: data-only reader (never executes the text)
+const known = (o) => JSON.stringify(o, DATA_NAMES.split(",")); // known names only, undefined dropped
+test("parser: roadmap.js and roadmap-sample.js give the same data as evaluating them", async () => {
+  const parse = await loadParser();
+  for (const f of ["../roadmap.js", "../roadmap-sample.js"]) {
+    const text = await textOf(new URL(f, HERE).href), r = parse(text);
+    eq(String(r.error), "null");
+    eq(known(r.data), known(evalData(text)));
+    eq(JSON.stringify(r.warnings), "[]");
+  }
+});
+test("parser: header is the text before const editable=", async () => {
+  const parse = await loadParser();
+  for (const f of ["../roadmap.js", "../roadmap-sample.js"]) {
+    const text = await textOf(new URL(f, HERE).href), at = text.search(/const editable=/);
+    eq(String(at > 0), "true");
+    eq(parse(text).header, text.slice(0, at));
+  }
+  eq(parse("// hi\n\nconst lanes=[];").header, "// hi\n\n"); // no editable: text before first const
+});
+test("parser: ser() output parses back to the original data", async () => {
+  const parse = await loadParser();
+  const out = (await legacyRun({clock: [2027, 11, 10], code: "window.__out=ser()"})).out, r = parse(out);
+  eq(String(r.error), "null");
+  eq(known(r.data), known(await loadSample()));
+});
+test("parser: hostile input is not executed and gives an error", async () => {
+  const parse = await loadParser();
+  const bad = ['const title=fetch("x");', 'const title=(()=>{window.__pwned=1})();', 'const lanes=[]; window.__pwned=1;',
+    'const lanes=[ [].constructor ];', 'const title=`a${window.__pwned=1}`;', 'let lanes=[];', 'var lanes=[];',
+    'const lanes=[]; const x=new Function("window.__pwned=1")();', 'const lanes=[...x];', 'const lanes=1+1;', 'const lanes=[]\nimport("x");',
+    'const lanes={"__proto__":{}};', 'const lanes={__proto__:{a:1}};', 'const lanes={constructor:1};', 'const lanes={prototype:1};'];
+  for (const t of bad) {
+    const r = parse(t);
+    eq(String(window.__pwned), "undefined");
+    eq(String(typeof r.error === "string" && r.error.length > 0 && r.data === null), "true");
+  }
+  eq(parse('const title=fetch("x");').error, "line 1: unexpected 'fetch'");
+});
+test("parser: accepts single quotes, trailing commas, comments, numbers, escapes, unquoted keys, no final semicolon", async () => {
+  const parse = await loadParser();
+  const r = parse("/* a */ const /* b */ title // c\n = " + String.raw`'it\'s \"q\" \\ \n\t\/ \u0041'` + ";\nconst months=['a','b',];\nconst lulls=[[-1,2.5,1e2,-0.5e-1,],];\nconst lanes=[{n:\"L\",'info':['x'],items:[],},]");
+  eq(String(r.error), "null");
+  eq(r.data.title, "it's \"q\" \\ \n\t/ A");
+  eq(JSON.stringify(r.data.months), '["a","b"]');
+  eq(JSON.stringify(r.data.lulls), "[[-1,2.5,100,-0.05]]");
+  eq(JSON.stringify(r.data.lanes), '[{"n":"L","info":["x"],"items":[]}]');
+  eq(String(parse("const lanes=[]\nconst title='x'\n").error), "null"); // missing ; before a newline
+  eq(String(parse("const a=[true,false,null];const lanes=[];").warnings.length), "1");
+});
+test("parser: errors carry a line number; unknown const warns; lanes required; limits", async () => {
+  const parse = await loadParser();
+  eq(parse("const lanes=[];\n\nconst title=oops;").error, "line 3: unexpected 'oops'");
+  eq(String(/^line 2: /.test(parse("const lanes=[];\nconst x='abc\n';").error)), "true");
+  const w = parse("const lanes=[];\nconst foo={a:1};");
+  eq(String(w.error), "null");
+  eq(JSON.stringify(Object.keys(w.data)), '["lanes"]');
+  eq(String(w.warnings.length === 1 && /line 2/.test(w.warnings[0]) && /foo/.test(w.warnings[0])), "true");
+  eq(String(/lanes/.test(parse("const title='x';").error)), "true");
+  eq(String(!!parse("").error), "true");
+  eq(String(!!parse("const lanes=" + "[".repeat(60) + "]".repeat(60) + ";").error), "true");
+  eq(String(parse("const lanes=" + "[".repeat(40) + "]".repeat(40) + ";").error), "null");
+  eq(String(/duplicate/.test(parse("const lanes=[];const lanes=[];").error)), "true");
+  eq(String(!!parse("const lanes=[];//" + "x".repeat(2e6)).error), "true");
+});
+test("parser: never throws on garbage", async () => {
+  const parse = await loadParser();
+  const junk = ["{}[]()", ",,,;;;", "const", "const lanes", "const lanes=", "const lanes=[", "const lanes='abc", "const lanes=[]; /* open",
+    "/*", "//", "\\", "const lanes=\"\\u12\"", "const lanes='\\q'", "const lanes=-", "const lanes=1e", "const lanes={a", "const lanes={a:", "\u0000\uffff", "}{", "const lanes=[1 2]"];
+  for (const t of junk) {
+    const r = parse(t);
+    eq(String(r !== null && typeof r === "object" && "error" in r && "data" in r), "true");
+  }
+  eq(String(parse(null).error.length > 0 && parse(undefined).error.length > 0), "true");
+});
+
 // --- runner ---
 (async () => {
   let pass = 0, fails = [];

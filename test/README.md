@@ -8,7 +8,7 @@ Browser tests, no Node. They run in headless Edge.
 
 ## How it works
 
-`harness.js` loads `gantt.html`'s inline script into a fresh iframe with `roadmap-sample.js` as data and a fixed clock, then returns the exact string `render()` assigned to `#cw.innerHTML`. Cases are listed in `CASES`. Add checks in `run.html` with `test(name, fn)` and `eq(actual, expected)`.
+`harness.js` (also `loadParser`) loads `gantt.html`'s inline script into a fresh iframe with `roadmap-sample.js` as data and a fixed clock, then returns the exact string `render()` assigned to `#cw.innerHTML`. Cases are listed in `CASES`. Add checks in `run.html` with `test(name, fn)` and `eq(actual, expected)`.
 
 ## What is covered
 
@@ -20,6 +20,7 @@ Browser tests, no Node. They run in headless Edge.
 - **Edge cases**: no lanes, empty lane (also in edit mode), zero-width item, item ending at the last week, milestone bar under half a week (diamond only), label right / left / inside in white, unknown type.
 - **normalize**: warnings for unknown type, reversed or out-of-range weeks, months not matching quarters, non-contiguous quarters; none for `roadmap-sample.js` and `roadmap.js`; `lanes` and `kinds` shared with the input; defaults for a minimal input.
 - **Save round trip**: `ser()` output from the page, evaluated back, equals `roadmap-sample.js` as JSON.
+- **Parser** (`loadParser`, the `gantt-parse` block's `parseRoadmap(text)`, a data-only reader that never executes the text): `roadmap.js` and `roadmap-sample.js` give the same known-name data as `evalData`, no warnings; `header` is the text before `const editable=`; `ser()` output parses back to the sample data; hostile input (`fetch(...)`, IIFE, trailing statement, `[].constructor`, template literal, `let`/`var`, `new`, spread, operators, `import`, `__proto__`/`constructor`/`prototype` keys) gives an error and `window.__pwned` stays unset; accepts single quotes, trailing commas, comments, negative/decimal/exponent numbers, escapes, unquoted keys, missing final `;`; errors carry a line number, unknown const warns, missing `lanes`, empty input, 60-level nesting, duplicate const and over 2 MB are errors; never throws on garbage (6 tests, 37 in total).
 
 **Editor smoke test** (`sh test/smoke.sh`, same output contract): loads the real `gantt.html` in an iframe with `roadmap-sample.js` as data and drives the editor with synthetic DOM events (view toggles, hover tip, select, drag move/resize/reorder, undo/redo, panel fields, delete keys, lanes, types, inline rename, Export into a stubbed clipboard). Any `window.onerror` or `console.error` in the page fails the test. Save and Discard are never clicked. Not covered: real mouse or keyboard input, the Save file picker, Discard, and the today line.
 

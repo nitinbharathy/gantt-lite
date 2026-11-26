@@ -83,3 +83,8 @@ const DATA_NAMES = "editable,title,kinds,msColor,startDate,legend,lullLabel,mont
 const evalData = (text) => new Function(text + "; return {" + DATA_NAMES + "}")(); // roadmap.js-style text -> its constants
 async function loadSample() { return evalData(await textOf(DATA_URL)); } // fresh, unshared copy of roadmap-sample.js
 async function loadRoadmap() { return evalData(await textOf(new URL("../roadmap.js", HERE).href)); }
+async function loadParser() { // fresh copy of parseRoadmap from gantt.html's gantt-parse block
+  const t = (await textOf(GANTT_URL)).match(/<script id="gantt-parse">([\s\S]*?)<\/script>/);
+  if (!t) throw new Error("no gantt-parse block in gantt.html");
+  return new Function(t[1] + ";return parseRoadmap")();
+}
