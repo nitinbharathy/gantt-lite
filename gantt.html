@@ -106,6 +106,73 @@ function renderGantt(model,opts){
 return {normalize,renderGantt,ganttLayout};
 })();
 </script>
+<script id="gantt-parse">
+// Data-only reader for roadmap.js-style text (const NAME=VALUE; with JSON-like values). Never executes the text.
+// parseRoadmap(text) -> {data, header, warnings, error}. header = text before `const editable=` (kept by Save).
+const parseRoadmap=(()=>{
+const KNOWN="editable,title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes".split(","),BAD=["__proto__","constructor","prototype"];
+const ESC={n:"\n",t:"\t",r:"\r","/":"/","\\":"\\",'"':'"',"'":"'"},NUM=/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y,ID=/[A-Za-z_$][\w$]*/y;
+return text=>{
+ const warnings=[];
+ try{
+  if(typeof text!=="string")throw "input is not text";
+  if(text.length>2e6)throw "input too large (max 2 MB)";
+  const n=text.length;let i=0;
+  const fail=(m,p=i)=>{throw "line "+(text.slice(0,p).split("\n").length)+": "+m};
+  const ws=()=>{for(;;){const c=text[i];
+   if(c!==undefined&&/\s/.test(c))i++;
+   else if(c==="/"&&text[i+1]==="/"){while(i<n&&text[i]!=="\n")i++}
+   else if(c==="/"&&text[i+1]==="*"){const e=text.indexOf("*/",i+2);if(e<0)fail("unterminated comment");i=e+2}
+   else return}};
+  const what=()=>i>=n?"end of input":"'"+text.slice(i).match(/^[\w$]+|^[\s\S]/)[0]+"'";
+  const bad=()=>fail("unexpected "+what());
+  const id=()=>{ID.lastIndex=i;const m=ID.exec(text);if(!m)bad();i+=m[0].length;return m[0]};
+  const str=()=>{const q=text[i++];let s="";
+   for(;;){if(i>=n)fail("unterminated string");const c=text[i++];
+    if(c===q)return s;
+    if(c==="\n")fail("unterminated string",i-1);
+    if(c!=="\\"){s+=c;continue}
+    const e=text[i++];
+    if(e==="u"){const h=text.substr(i,4);if(!/^[0-9a-fA-F]{4}$/.test(h))fail("bad unicode escape",i-2);s+=String.fromCharCode(parseInt(h,16));i+=4}
+    else if(e!==undefined&&Object.prototype.hasOwnProperty.call(ESC,e))s+=ESC[e];
+    else fail("bad escape",i-2)}};
+  const list=(close,item,d)=>{ // items separated by commas, trailing comma ok
+   i++;const out=[];
+   for(;;){ws();if(text[i]===close){i++;return out}
+    out.push(item(d));ws();
+    if(text[i]===",")i++;else if(text[i]!==close)bad()}};
+  const val=d=>{
+   if(d>50)fail("nested deeper than 50 levels");
+   ws();const c=text[i];
+   if(c==='"'||c==="'")return str();
+   if(c==="[")return list("]",d=>val(d+1),d);
+   if(c==="{"){const o={};
+    list("}",d=>{ws();const p=i,k=text[i]==='"'||text[i]==="'"?str():id();
+     if(BAD.includes(k))fail("key '"+k+"' not allowed",p);
+     ws();if(text[i]!==":")bad();i++;o[k]=val(d+1);return 0},d);
+    return o}
+   NUM.lastIndex=i;const m=NUM.exec(text);
+   if(m){i+=m[0].length;if(/[\w$.]/.test(text[i]||""))bad();return +m[0]}
+   if(c!==undefined&&/[A-Za-z_$]/.test(c)){const p=i,w=id();
+    if(w==="true")return true;if(w==="false")return false;if(w==="null")return null;
+    i=p;bad()}
+   bad()};
+  const data={};let header=null,first=null;
+  for(ws();i<n;ws()){
+   const p=i;if(id()!=="const"){i=p;bad()}
+   if(first===null)first=p;
+   ws();const q=i,name=id();ws();if(text[i]!=="=")bad();i++;
+   const v=val(0);
+   if(name==="editable"&&header===null)header=text.slice(0,p);
+   if(KNOWN.includes(name)){if(Object.prototype.hasOwnProperty.call(data,name))fail("duplicate const '"+name+"'",q);data[name]=v}
+   else warnings.push("line "+(text.slice(0,q).split("\n").length)+": ignored unknown const '"+name+"'");
+   const ve=i;ws();if(text[i]===";")i++;else if(i<n&&!text.slice(ve,i).includes("\n"))bad()} // no ";" needs a newline
+  if(!("lanes" in data))throw "missing const lanes";
+  return {data,header:header===null?text.slice(0,first===null?n:first):header,warnings,error:null}
+ }catch(e){
+  return {data:null,header:"",warnings,error:String(typeof e==="string"?e:e&&e.message||e)}}};
+})();
+</script>
 <script>
 document.title=title;document.getElementById("h").textContent=title;
 const {model,warnings}=normalize({title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes});
