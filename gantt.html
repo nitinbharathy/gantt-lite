@@ -233,7 +233,8 @@ ta.innerHTML=`<button id="dc">Discard</button><button id="cp">Export</button><bu
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
 const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.title="Open a roadmap.js file. Save then writes back to the same file";
-ta.prepend(ub);ta.append(tyb);ta.append(ob);ta.append(eb);document.body.append(ta);
+const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
+ta.prepend(ub);ta.append(tyb);ta.append(nb);ta.append(ob);ta.append(eb);document.body.append(ta);
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -243,7 +244,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";tyb.style.display=editing?"":"none"};
+const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -321,7 +322,7 @@ async function loadHandle(h,ask){
  const text=await (await h.getFile()).text(),r=parseRoadmap(text),bad=r.error?r.error:checkData(r.data);
  if(bad){st.textContent="Open failed: "+bad;st.className="";return false}
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
- fh=h;applyData(r.data);
+ fh=h;isNew=false;applyData(r.data);
  st.textContent="Opened "+h.name+(r.warnings.length?" ("+r.warnings.length+" warning(s), see console)":"");
  r.warnings.forEach(w=>console.warn(w));
  return true;
@@ -367,6 +368,14 @@ async function save(){
  finally{saving=false}
 }
 document.getElementById("sv").onclick=save;
+nb.onclick=()=>{
+ if(dirty&&!confirm("Discard unsaved changes and start a new plan?"))return;
+ const cp=v=>JSON.parse(JSON.stringify(v));
+ applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
+ fh=null;isNew=true;idbPut(null); // no file yet: the first Save asks where to create it
+ saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
+ st.textContent="New plan, not saved yet";
+};
 // on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
 (async()=>{
  try{
