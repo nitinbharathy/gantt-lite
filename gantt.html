@@ -234,7 +234,8 @@ const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Ad
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
 const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.title="Open a roadmap.js file. Save then writes back to the same file";
 const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
-ta.prepend(ub);ta.append(tyb);ta.append(nb);ta.append(ob);ta.append(eb);document.body.append(ta);
+const abl=document.createElement("label");abl.style.cssText="display:none;align-items:center;gap:4px;font:12px system-ui,sans-serif";abl.title="Save 1.5 s after each change to the open file";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
+ta.prepend(ub);ta.append(tyb);ta.append(abl);ta.append(nb);ta.append(ob);ta.append(eb);document.body.append(ta);
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -244,11 +245,13 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
-const setDirty=d=>{dirty=d;st.textContent=d?"Unsaved changes":"";st.className=d?"dirty":"";upd()};
+let lastMod=null,auto=false,at=null,conflict=false; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
+const CONFLICT="File changed on disk. Not saved. Reload (Discard) or Save to overwrite";
+const setDirty=d=>{dirty=d;st.textContent=d?(conflict?CONFLICT:"Unsaved changes"):"";st.className=d?"dirty":"";upd();if(d)autoSched();else{clearTimeout(at);at=null}};
 function commit(){
  clearTimeout(ct);ct=null;const n=snap0();if(n===cur)return;
  undoS.push({s:cur,sel:selAt});if(undoS.length>MAXU)undoS.shift();redoS=[];cur=n;selAt=where(sel);
@@ -319,10 +322,10 @@ function applyData(d){
 }
 // read a handle, parse it, apply it and make it the file Save writes to. ask: confirm before replacing unsaved edits (else skip then)
 async function loadHandle(h,ask){
- const text=await (await h.getFile()).text(),r=parseRoadmap(text),bad=r.error?r.error:checkData(r.data);
+ const f=await h.getFile(),text=await f.text(),r=parseRoadmap(text),bad=r.error?r.error:checkData(r.data);
  if(bad){st.textContent="Open failed: "+bad;st.className="";return false}
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
- fh=h;isNew=false;applyData(r.data);
+ fh=h;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
  st.textContent="Opened "+h.name+(r.warnings.length?" ("+r.warnings.length+" warning(s), see console)":"");
  r.warnings.forEach(w=>console.warn(w));
  return true;
@@ -337,8 +340,8 @@ ob.onclick=async()=>{
 const HDR="// Roadmap data. Format and rules: see ROADMAP-FORMAT.md\n"; // comment header for a file created by Save (New plan)
 let isNew=false,saving=false; // isNew: a New plan with no file yet, so the first Save asks where to create it
 // write the plan to fh (asking for a file first if there is none). The comment header above "const editable=" is kept as it is in the file.
-async function save(){
- if(saving)return;saving=true;
+async function save(isAuto){
+ if(saving||(isAuto&&!fh))return;saving=true;
  let picked=false;
  try{
   let fresh=false;
@@ -354,25 +357,37 @@ async function save(){
   }
   let head=HDR;
   if(!fresh){
-   const old=await (await fh.getFile()).text(),k=old.indexOf("const editable=");
+   const f=await fh.getFile();
+   if(lastMod!==null&&f.lastModified!==lastMod){ // someone else wrote the file since we read or wrote it
+    if(isAuto){auto=false;abx.checked=false;conflict=true;st.textContent=CONFLICT;st.className="dirty";return}
+    if(!confirm("The file changed on disk since it was opened here. Overwrite it with this page's version?"))return;
+   }
+   const old=await f.text(),k=old.indexOf("const editable=");
    if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;return}
    head=old.slice(0,k);
   }
   commit();const s0=snap0(),text=head+ser(); // commit first so a pending typing step is not lost by marking this state as saved
   const w=await fh.createWritable();await w.write(text);await w.close();
-  if(await (await fh.getFile()).text()!==text)throw new Error("the file does not hold what was written");
-  isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
+  const f2=await fh.getFile();
+  if(await f2.text()!==text)throw new Error("the file does not hold what was written");
+  lastMod=f2.lastModified;conflict=false;isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
   st.textContent=dirty?"Saved (changes since then are unsaved)":"Saved";
   if(picked)idbPut(fh);
  }catch(err){if(picked&&fh)fh=null;if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
  finally{saving=false}
 }
-document.getElementById("sv").onclick=save;
+document.getElementById("sv").onclick=()=>save(false);
+// Autosave: AUTOSAVE_MS after the last change (window.AUTOSAVE_MS overrides it, for tests). Never without a file handle, never while dragging.
+function autoSched(){clearTimeout(at);at=null;if(auto&&fh)at=setTimeout(autoGo,window.AUTOSAVE_MS||1500)}
+function autoGo(){at=null;if(dragging)return autoSched();if(auto&&fh&&dirty)return save(true)}
+try{auto=localStorage.getItem("gantt-autosave")=="1"&&!!window.showOpenFilePicker}catch(e){}
+abx.checked=auto;
+abx.onchange=()=>{auto=abx.checked;conflict=false;try{localStorage.setItem("gantt-autosave",auto?"1":"0")}catch(e){}if(dirty)autoSched()};
 nb.onclick=()=>{
  if(dirty&&!confirm("Discard unsaved changes and start a new plan?"))return;
  const cp=v=>JSON.parse(JSON.stringify(v));
  applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
- fh=null;isNew=true;idbPut(null); // no file yet: the first Save asks where to create it
+ fh=null;lastMod=null;conflict=false;isNew=true;idbPut(null); // no file yet: the first Save asks where to create it
  saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
  st.textContent="New plan, not saved yet";
 };
