@@ -335,7 +335,7 @@ async function loadHandle(h,ask){
  if(bad){st.textContent="Open failed: "+bad;st.className="";return false}
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
  fh=h;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
- st.textContent="Opened"+(r.warnings.length?" ("+r.warnings.length+" warning(s), see console)":""); // the file name is already shown beside the status
+ st.textContent=r.warnings.length?"Opened with "+r.warnings.length+" warning(s), see console":""; // opening needs no message: the file name is shown beside the status
  r.warnings.forEach(w=>console.warn(w));
  return true;
 }

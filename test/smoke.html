@@ -305,12 +305,12 @@ const saveBtnShown = (A) => A.$("#sv").parentNode.style.visibility !== "hidden";
 
 smoke("14 Open applies another plan, not dirty", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
-  A.edit(); A.$("#op").click(); await until(() => /^Open/.test(A.$("#st").textContent));
+  A.edit(); A.$("#op").click(); await until(() => A.$("#h").textContent === "Other plan");
   same(A.$("#h").textContent, "Other plan", "heading");
   same(A.d.title, "Other plan", "document title");
   ok(A.$$("text.lane").some(t => t.textContent === "Alpha lane"), "lane name not drawn");
   ok(!A.$("#cw").textContent.includes("Product A"), "old plan still drawn");
-  ok(A.$("#st").textContent.startsWith("Opened"), "status: " + A.$("#st").textContent);
+  same(A.$("#st").textContent, "", "no status message after a clean Open");
   ok(!saveBtnShown(A), "dirty after Open");
   ok(A.$("#lb").textContent.includes("Show lulls"), "lull label not updated");
   ok(A.$("#lg").textContent.includes("UAT"), "legend not updated");
@@ -397,7 +397,7 @@ smoke("20 Autosave option appears only once a file is open", async A => {
   stubPickers(A, fakeFile("x.js", OTHER), fakeFile("y.js", ""));
   A.edit();
   ok(A.$("#as").parentNode.style.display === "none", "visible without a file");
-  A.$("#op").click(); await until(() => /^Opened/.test(A.$("#st").textContent));
+  A.$("#op").click(); await until(() => A.$("#as").parentNode.style.display !== "none");
   ok(A.$("#as").parentNode.style.display !== "none", "hidden with a file");
   A.$("#nw").click();
   ok(A.$("#as").parentNode.style.display === "none", "visible after New");
