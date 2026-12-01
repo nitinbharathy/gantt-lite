@@ -201,7 +201,8 @@ let sel=null; // selected item (while editing)
 let selL=null; // selected lane (while editing)
 let editing=false; // true only after the Edit button is clicked
 
-function render(){cw.innerHTML=renderGantt(model,{editing,selected:sel,selectedLane:selL,showLulls:document.getElementById("lt").checked,now:new Date()});stick()}
+let onRender=()=>{};
+function render(){cw.innerHTML=renderGantt(model,{editing,selected:sel,selectedLane:selL,showLulls:document.getElementById("lt").checked,now:new Date()});stick();onRender()}
 // Keep the quarter/month header in view: shift it down by however far the chart's top has scrolled past the top of its scroll area.
 function stick(){const sv=cw.querySelector("svg"),h=sv&&sv.querySelector(".hdr");if(!h)return;const r=sv.getBoundingClientRect(),top=cw.getBoundingClientRect().top;h.setAttribute("transform",`translate(0,${Math.max(0,top-r.top)*W/r.width})`)}
 cw.addEventListener("scroll",stick);addEventListener("resize",stick);
@@ -239,7 +240,8 @@ const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.ti
 const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
 const abl=document.createElement("label");abl.style.cssText="display:none;align-items:center;gap:4px;font:12px system-ui,sans-serif";abl.title="Save 1.5 s after each change to the open file";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
-ta.append(ub,tyb,sp,nb,ob,abl,ta.querySelector("#cp"),ta.querySelector("#dc"),ta.querySelector("#sv"),eb);document.body.append(ta); // order: status, chart tools | file tools, Copy, Discard/Save, Edit/Done
+const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
+ta.append(ub,tyb,udb,rdb,sp,nb,ob,abl,ta.querySelector("#cp"),ta.querySelector("#dc"),ta.querySelector("#sv"),eb);document.body.append(ta); // order: status, chart tools | file tools, Copy, Discard/Save, Edit/Done
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -249,7 +251,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -271,6 +273,7 @@ function restore(s,at){
 }
 function undo(){commit();const u=undoS.pop();if(!u)return;redoS.push({s:cur,sel:where(sel)});restore(u.s,u.sel)}
 function redo(){commit();const r=redoS.pop();if(!r)return;undoS.push({s:cur,sel:where(sel)});restore(r.s,r.sel)}
+onRender=()=>{udb.disabled=!(undoS.length||snap0()!==cur);rdb.disabled=!redoS.length};onRender();
 const mark=d=>{
  if(!d){saved=snap0();cur=saved;setDirty(false);return}
  setDirty(true);
@@ -430,13 +433,13 @@ cw.addEventListener("click",e=>{
 });
 // in-place lane name / description edit, same style as the bar title edit
 function laneEdit(l,field,g){
- const isInfo=field=="info",nm=g.querySelector("text.lane").getBoundingClientRect(),ms=[...g.querySelectorAll("text.m")].map(t=>t.getBoundingClientRect()),inp=document.createElement("input");
+ const isInfo=field=="info",nm=g.querySelector("text.lane").getBoundingClientRect(),ms=[...g.querySelectorAll("text.m")].map(t=>t.getBoundingClientRect()),inp=document.createElement(field=="info"?"textarea":"input");
  const top=isInfo?(ms.length?ms[0].top:nm.bottom+4):nm.top,left=isInfo?(ms.length?ms[0].left:nm.left+10):nm.left;
- inp.type="text";inp.value=isInfo?(l.info||[]).join(", "):l.n;inp.placeholder=isInfo?"Description":"";
- inp.style.cssText=`position:fixed;z-index:20;left:${left-4}px;top:${top-4}px;width:${isInfo?Math.max(g.getBoundingClientRect().width,260):Math.max(nm.width+24,160)}px;font:12px system-ui,sans-serif;padding:2px 4px;border:1.5px solid #0969da;border-radius:4px;box-sizing:border-box`;
+ if(!isInfo)inp.type="text";else inp.rows=4;inp.value=isInfo?(l.info||[]).join(", "):l.n;inp.placeholder=isInfo?"Description":"";
+ inp.style.cssText=`position:fixed;z-index:20;left:${isInfo?g.getBoundingClientRect().left:left-4}px;top:${top-4}px;width:${isInfo?Math.max(g.getBoundingClientRect().width,200):Math.max(nm.width+24,160)}px;font:12px system-ui,sans-serif;padding:2px 4px;resize:vertical;border:1.5px solid #0969da;border-radius:4px;box-sizing:border-box`;
  document.body.append(inp);inp.focus();inp.select();
  let done=false;
- const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();inp.remove();
+ const fin=ok=>{if(done)return;done=true;const v=inp.value.replace(/\s*\n\s*/g," ").trim();inp.remove();
   if(ok){if(isInfo){if(v!==(l.info||[]).join(", ")){if(v)l.info=[v];else delete l.info;mark(true)}}else if(v&&v!==l.n){l.n=v;mark(true)}}
   render();panel()};
  inp.onkeydown=e=>{e.stopPropagation();if(e.key=="Enter")fin(true);else if(e.key=="Escape")fin(false)};

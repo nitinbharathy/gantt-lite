@@ -236,11 +236,25 @@ smoke("12b second click on a lane edits its name or description in place", async
   const d = A.$("g.ln text.m");
   if (d) { // the first lane has a description: clicking it edits the description
     clk(d);
-    inp = A.$("body > input[type=text]");
+    inp = A.$("body > textarea");
     ok(inp, "no inline description input");
     inp.value = "New description"; A.key(inp, "Enter");
     same(A.js("lanes[0].info.join('|')"), "New description", "description not committed");
   }
+});
+
+smoke("12c Undo and Redo buttons", async A => {
+  A.edit();
+  ok(A.btn("Undo").disabled, "Undo enabled with nothing to undo");
+  const before = A.js("lanes[0].n");
+  A.click(A.bar(0, 1)); A.click(A.bar(0, 1));
+  const inp = A.$("body > input[type=text]"); inp.value = "Changed"; A.key(inp, "Enter");
+  ok(!A.btn("Undo").disabled, "Undo still disabled after a change");
+  A.btn("Undo").click();
+  ok(A.title(0, 1) !== "Changed", "Undo did not revert the title");
+  ok(!A.btn("Redo").disabled, "Redo disabled after undo");
+  A.btn("Redo").click();
+  same(A.title(0, 1), "Changed", "Redo did not reapply");
 });
 
 smoke("13 Copy data copies data to the clipboard", async A => {
