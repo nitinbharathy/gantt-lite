@@ -245,7 +245,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -363,7 +363,7 @@ async function save(isAuto){
     if(!confirm("The file changed on disk since it was opened here. Overwrite it with this page's version?"))return;
    }
    const old=await f.text(),k=old.indexOf("const editable=");
-   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;return}
+   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;upd();return}
    head=old.slice(0,k);
   }
   commit();const s0=snap0(),text=head+ser(); // commit first so a pending typing step is not lost by marking this state as saved
@@ -373,7 +373,7 @@ async function save(isAuto){
   lastMod=f2.lastModified;conflict=false;isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
   st.textContent=dirty?"Saved (changes since then are unsaved)":"Saved";
   if(picked)idbPut(fh);
- }catch(err){if(picked&&fh)fh=null;if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
+ }catch(err){if(picked&&fh){fh=null;upd()}if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
  finally{saving=false}
 }
 document.getElementById("sv").onclick=()=>save(false);
@@ -383,10 +383,6 @@ function autoGo(){at=null;if(dragging)return autoSched();if(auto&&fh&&dirty)retu
 try{auto=localStorage.getItem("gantt-autosave")=="1"&&!!window.showOpenFilePicker}catch(e){}
 abx.checked=auto;
 abx.onchange=async()=>{auto=abx.checked;conflict=false;try{localStorage.setItem("gantt-autosave",auto?"1":"0")}catch(e){}
- if(auto&&!fh){ // autosave needs a file. Ask for it now (this click allows the picker), and save into it
-  await save(false);
-  if(!fh){auto=false;abx.checked=false;try{localStorage.setItem("gantt-autosave","0")}catch(e){}if(!st.textContent.startsWith("Save failed"))st.textContent="Autosave needs a file. Not turned on"}
- }
  if(dirty)autoSched()};
 // Ctrl+S / Cmd+S saves (also while typing in a field)
 document.addEventListener("keydown",e=>{
@@ -397,7 +393,7 @@ nb.onclick=()=>{
  if(dirty&&!confirm("Discard unsaved changes and start a new plan?"))return;
  const cp=v=>JSON.parse(JSON.stringify(v));
  applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
- fh=null;lastMod=null;conflict=false;isNew=true;idbPut(null); // no file yet: the first Save asks where to create it
+ fh=null;lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
  saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
  st.textContent="New plan, not saved yet";
 };

@@ -358,15 +358,14 @@ smoke("19 Autosave writes once after the debounce", async A => {
   A.$("#as").click(); // leave the stored choice off
 });
 
-smoke("20 Ticking Autosave without a file asks for one", async A => {
-  const x = fakeFile("x.js", OTHER);
-  stubPickers(A, x, fakeFile("y.js", ""));
-  A.w.AUTOSAVE_MS = 100;
-  A.edit(); A.$("#as").click();
-  await until(() => A.calls.open === 1); await until(() => /^Saved/.test(A.$("#st").textContent));
-  ok(A.$("#as").checked, "autosave should stay on once a file is chosen");
-  renameLane(A, 0, "Edited"); await until(() => /Edited/.test(x.text));
-  A.$("#as").click();
+smoke("20 Autosave option appears only once a file is open", async A => {
+  stubPickers(A, fakeFile("x.js", OTHER), fakeFile("y.js", ""));
+  A.edit();
+  ok(A.$("#as").parentNode.style.display === "none", "visible without a file");
+  A.$("#op").click(); await until(() => /^Opened/.test(A.$("#st").textContent));
+  ok(A.$("#as").parentNode.style.display !== "none", "hidden with a file");
+  A.$("#nw").click();
+  ok(A.$("#as").parentNode.style.display === "none", "visible after New");
 });
 
 smoke("21 Autosave refuses to overwrite a file changed on disk", async A => {
