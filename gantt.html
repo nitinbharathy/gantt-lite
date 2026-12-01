@@ -232,7 +232,7 @@ if(editable){
 const pn=document.getElementById("pn");
 let fh=null,dirty=false;
 const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st";ub.style.cssText="font:12px system-ui,sans-serif;text-align:right;min-width:104px";
-const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
 const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(31,35,40,.12),inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)";
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
@@ -242,8 +242,8 @@ const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.tit
 const abl=document.createElement("label");abl.style.cssText="display:none;align-items:center;gap:4px;font:12px system-ui,sans-serif";abl.title="Save 1.5 s after each change to the open file";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
 const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
-const ds=document.createElement("span");ds.style.cssText="display:flex;gap:8px;justify-content:flex-end";ds.append(ta.querySelector("#dc"),ta.querySelector("#sv"));const ew=document.createElement("span");ew.style.cssText="display:grid;justify-items:end";for(const e of [ds,eb])e.style.gridArea="1/1";ew.append(ds,eb); // Discard+Save and Edit/Done share one slot, so the toolbar does not change width
-ta.append(fnm,ub,tyb,udb,rdb,sp,nb,ob,abl,ta.querySelector("#cp"),ew);document.body.append(ta); // order: status, chart tools | file tools, Copy, Discard/Save, Edit/Done
+const ds=document.createElement("span");ds.style.cssText="display:flex;gap:16px;justify-content:flex-end";ds.append(ta.querySelector("#dc"),ta.querySelector("#sv"));const ew=document.createElement("span");ew.style.cssText="display:grid;justify-items:end";for(const e of [ds,eb])e.style.gridArea="1/1";ew.append(ds,eb); // Discard+Save and Edit/Done share one slot, so the toolbar does not change width
+const sp2=sp.cloneNode();sp2.id="sp2";ta.append(tyb,udb,rdb,sp,nb,ob,sp2,fnm,ub,abl,ta.querySelector("#cp"),ew);document.body.append(ta); // order: chart tools | file tools | file name, status, Autosave, Copy, Discard/Save, Edit/Done
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -253,7 +253,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"";fnm.title=fh?"Open file: "+fh.name:"";fnm.style.display=fh?"":"none";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";const dd=editing&&dirty;ds.style.visibility=dd?"":"hidden";eb.style.visibility=dd?"hidden":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{fnm.textContent=fh?fh.name:"";fnm.title=fh?"Open file: "+fh.name:"";fnm.style.display=fh?"":"none";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";const dd=editing&&dirty;ds.style.visibility=dd?"":"hidden";eb.style.visibility=dd?"hidden":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
