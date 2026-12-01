@@ -6,9 +6,8 @@
 body{font:13px system-ui,sans-serif;color:var(--ink);background:var(--bg);margin:24px}
 h1{font-size:16px;margin:0 0 4px}.sub{color:var(--mute);margin-bottom:12px}
 .legend{display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap}.legend span{display:flex;align-items:center;gap:6px}
-html:not(.ed){overflow-y:scroll}
-html.ed,html.ed body{height:100%;overflow:hidden}html.ed body{box-sizing:border-box;display:flex;flex-direction:column}
-html.ed #cw{flex:1;min-height:0;overflow:auto}html.ed body>*:not(#cw){flex-shrink:0}
+html,body{height:100%;overflow:hidden}body{box-sizing:border-box;display:flex;flex-direction:column}
+#cw{flex:1;min-height:0;overflow:auto}body>*:not(#cw){flex-shrink:0}
 .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
 svg{width:100%;height:auto;max-width:1400px}
 g[data-t] text{transition:fill .1s}g[data-t]:hover text{fill:#0969da}g[data-t]:not(.lull):hover rect{filter:brightness(1.12) drop-shadow(0 1px 2px rgba(0,0,0,.35))}
@@ -204,8 +203,8 @@ let editing=false; // true only after the Edit button is clicked
 
 function render(){cw.innerHTML=renderGantt(model,{editing,selected:sel,selectedLane:selL,showLulls:document.getElementById("lt").checked,now:new Date()});stick()}
 // Keep the quarter/month header in view: shift it down by however far the chart's top has scrolled past the top of its scroll area.
-function stick(){const sv=cw.querySelector("svg"),h=sv&&sv.querySelector(".hdr");if(!h)return;const r=sv.getBoundingClientRect(),top=document.documentElement.classList.contains("ed")?cw.getBoundingClientRect().top:0;h.setAttribute("transform",`translate(0,${Math.max(0,top-r.top)*W/r.width})`)}
-cw.addEventListener("scroll",stick);addEventListener("scroll",stick);addEventListener("resize",stick);
+function stick(){const sv=cw.querySelector("svg"),h=sv&&sv.querySelector(".hdr");if(!h)return;const r=sv.getBoundingClientRect(),top=cw.getBoundingClientRect().top;h.setAttribute("transform",`translate(0,${Math.max(0,top-r.top)*W/r.width})`)}
+cw.addEventListener("scroll",stick);addEventListener("resize",stick);
 render();
 
 const tip=document.getElementById("tip");
@@ -245,7 +244,7 @@ const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelect
 eb.onclick=()=>{
  editing=!editing;
  eb.textContent=editing?"Done":"Edit";
- document.documentElement.classList.toggle("ed",editing);eb.title=editing?"Drag a bar to move, drag its ends to resize, click to edit":"";upd();
+ eb.title=editing?"Drag a bar to move, drag its ends to resize, click to edit":"";upd();
  sel=null;selL=null;typesOpen=false;cw.style.cursor="";render();panel();
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
