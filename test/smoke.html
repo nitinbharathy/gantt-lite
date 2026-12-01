@@ -301,7 +301,7 @@ const renameLane = (A, li, name) => {
 };
 const parsed = (A, text) => { A.w.__t = text; return A.js("parseRoadmap(__t)"); };
 const live = (A) => A.js("({title:model.title,kinds,lanes})");
-const saveBtnShown = (A) => A.$("#sv").style.display !== "none";
+const saveBtnShown = (A) => A.$("#sv").parentNode.style.visibility !== "hidden";
 
 smoke("14 Open applies another plan, not dirty", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
