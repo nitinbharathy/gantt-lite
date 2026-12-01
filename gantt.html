@@ -382,7 +382,17 @@ function autoSched(){clearTimeout(at);at=null;if(auto&&fh)at=setTimeout(autoGo,w
 function autoGo(){at=null;if(dragging)return autoSched();if(auto&&fh&&dirty)return save(true)}
 try{auto=localStorage.getItem("gantt-autosave")=="1"&&!!window.showOpenFilePicker}catch(e){}
 abx.checked=auto;
-abx.onchange=()=>{auto=abx.checked;conflict=false;try{localStorage.setItem("gantt-autosave",auto?"1":"0")}catch(e){}if(dirty)autoSched()};
+abx.onchange=async()=>{auto=abx.checked;conflict=false;try{localStorage.setItem("gantt-autosave",auto?"1":"0")}catch(e){}
+ if(auto&&!fh){ // autosave needs a file. Ask for it now (this click allows the picker), and save into it
+  await save(false);
+  if(!fh){auto=false;abx.checked=false;try{localStorage.setItem("gantt-autosave","0")}catch(e){}if(!st.textContent.startsWith("Save failed"))st.textContent="Autosave needs a file. Not turned on"}
+ }
+ if(dirty)autoSched()};
+// Ctrl+S / Cmd+S saves (also while typing in a field)
+document.addEventListener("keydown",e=>{
+ if(!editing||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!="s")return;
+ e.preventDefault();save(false);
+});
 nb.onclick=()=>{
  if(dirty&&!confirm("Discard unsaved changes and start a new plan?"))return;
  const cp=v=>JSON.parse(JSON.stringify(v));

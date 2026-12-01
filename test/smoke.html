@@ -358,15 +358,14 @@ smoke("19 Autosave writes once after the debounce", async A => {
   A.$("#as").click(); // leave the stored choice off
 });
 
-smoke("20 Autosave does nothing without a file handle", async A => {
-  stubPickers(A, fakeFile("x.js", OTHER), fakeFile("y.js", ""));
+smoke("20 Ticking Autosave without a file asks for one", async A => {
+  const x = fakeFile("x.js", OTHER);
+  stubPickers(A, x, fakeFile("y.js", ""));
   A.w.AUTOSAVE_MS = 100;
   A.edit(); A.$("#as").click();
-  renameLane(A, 0, "Edited"); await sleep(400);
-  same(A.calls, {open: 0, save: 0}, "a picker was opened");
-  same(A.$("#st").textContent, "Unsaved changes", "status");
-  A.$("#nw").click(); renameLane(A, 0, "Edited"); await sleep(400);
-  same(A.calls, {open: 0, save: 0}, "a picker was opened for a New plan");
+  await until(() => A.calls.open === 1); await until(() => /^Saved/.test(A.$("#st").textContent));
+  ok(A.$("#as").checked, "autosave should stay on once a file is chosen");
+  renameLane(A, 0, "Edited"); await until(() => /Edited/.test(x.text));
   A.$("#as").click();
 });
 
