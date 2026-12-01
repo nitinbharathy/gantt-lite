@@ -63,8 +63,9 @@ function renderGantt(model,opts){
  lanes.forEach(l=>{const lines=l.info&&l.info.length?wrap(l.info.join(", ")):[];const nr=Math.max(l.items.length+(editing?1:0),Math.ceil((lines.length*15+24)/RH));rows.push({l,lines,y,nr});y+=nr*RH+PAD});
  const H=y+10+(editing?32:0);
  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
- quarters.forEach(q=>{s+=`<text class="m" x="${x(q[1])+4}" y="14" style="font-weight:700">${esc(q[0])}</text><text x="${x(q[1])+4}" y="30" style="font-weight:700;fill:${q[4]}">${esc(q[3])}</text>`});
- months.forEach((m,i)=>{s+=`<text class="m" x="${x(i*4)+mw*2}" y="56" text-anchor="middle">${esc(m)}</text>`;s+=`<line x1="${x(i*4)}" x2="${x(i*4)}" y1="62" y2="${H}" stroke="#e6e8eb"/>`});
+ let hd=`<rect x="0" y="0" width="${W}" height="62" fill="#fff"/><line x1="0" x2="${W}" y1="62" y2="62" stroke="#e6e8eb"/>`; // sticky header (quarters + months), drawn last and shifted down by the page on scroll
+ quarters.forEach(q=>{hd+=`<line x1="${x(q[1])}" x2="${x(q[1])}" y1="0" y2="62" stroke="#c9ced4"/><text class="m" x="${x(q[1])+4}" y="14" style="font-weight:700">${esc(q[0])}</text><text x="${x(q[1])+4}" y="30" style="font-weight:700;fill:${q[4]}">${esc(q[3])}</text>`});
+ months.forEach((m,i)=>{hd+=`<text class="m" x="${x(i*4)+mw*2}" y="56" text-anchor="middle">${esc(m)}</text>`;s+=`<line x1="${x(i*4)}" x2="${x(i*4)}" y1="62" y2="${H}" stroke="#e6e8eb"/>`});
  quarters.forEach(q=>{s+=`<rect x="${x(q[1])}" y="62" width="${x(q[2])-x(q[1])}" height="${H-62}" fill="${q[4]}" opacity=".06"/>`});
  s+=`<defs><pattern id="${p}hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f3f4f6"/><line x1="0" y1="0" x2="0" y2="6" stroke="#c9ced4" stroke-width="2"/></pattern></defs>`;
  lulls.forEach(u=>{s+=`<g class="lull" style="${showLulls?"":"display:none"}" data-t="${ea(esc(u[2]))}" data-d=""><rect x="${x(u[0])}" y="62" width="${x(u[1])-x(u[0])}" height="${H-62}" fill="url(#${p}hatch)" opacity=".9"/></g>`});
@@ -101,7 +102,7 @@ function renderGantt(model,opts){
   });
  });
  if(editing)s+=`<g class="addl" style="cursor:pointer"><rect x="2" y="${y+2}" width="86" height="20" rx="4" fill="#f6f8fa" stroke="#c9ced4" stroke-dasharray="3 2"/><text x="10" y="${y+16}" style="fill:#0969da">+ Add lane</text></g>`;
- return s+"</svg>";
+ return s+`<g class="hdr">${hd}</g></svg>`;
 }
 return {normalize,renderGantt,ganttLayout};
 })();
@@ -201,7 +202,10 @@ let sel=null; // selected item (while editing)
 let selL=null; // selected lane (while editing)
 let editing=false; // true only after the Edit button is clicked
 
-function render(){cw.innerHTML=renderGantt(model,{editing,selected:sel,selectedLane:selL,showLulls:document.getElementById("lt").checked,now:new Date()})}
+function render(){cw.innerHTML=renderGantt(model,{editing,selected:sel,selectedLane:selL,showLulls:document.getElementById("lt").checked,now:new Date()});stick()}
+// Keep the quarter/month header in view: shift it down by however far the chart's top has scrolled past the top of its scroll area.
+function stick(){const sv=cw.querySelector("svg"),h=sv&&sv.querySelector(".hdr");if(!h)return;const r=sv.getBoundingClientRect(),top=document.documentElement.classList.contains("ed")?cw.getBoundingClientRect().top:0;h.setAttribute("transform",`translate(0,${Math.max(0,top-r.top)*W/r.width})`)}
+cw.addEventListener("scroll",stick);addEventListener("scroll",stick);addEventListener("resize",stick);
 render();
 
 const tip=document.getElementById("tip");
