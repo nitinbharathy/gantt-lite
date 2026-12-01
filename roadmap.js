@@ -35,7 +35,7 @@ const quarters=[["Q3 2027",0,8,"Pilot","#2F6FDE"],["Q4 2027",8,20,"Pilot","#2F6F
 const lulls=[[7,9,"Holiday break A"],[13,14,"Holiday break B"]];
 const lanes=[
  {n:"Product A",info:["Module one","Module two","Module three","Messaging link","Analytics"],items:[
-  {t:"Build",k:"dev",s:[8,18],d:""},
+  {t:"Build",k:"dev",s:[7.5,17.5],d:""},
   {t:"Internal trial",k:"dev",s:[7,9],d:""},
   {t:"UAT + training",k:"uat",s:[10,12],d:""},
   {t:"Group 1 onboarding (manual)",k:"go",s:[11,15],d:""},
@@ -58,5 +58,7 @@ const lanes=[
   {t:"Integration layer",k:"dev",s:[14,23],d:""},
   {t:"Security test, readiness check",k:"dev",s:[17,22],d:"",ms:1},
   {t:"8 key systems (2 waves)",k:"roll",s:[23,33],d:"2 waves. W1: systems 1 to 4. W2: systems 5 to 8"},
-  {t:"Legacy tool retirement",k:"go",s:[21.8,22],d:"End date not known yet",ms:1,tbc:1}]}
+  {t:"Legacy tool retirement",k:"go",s:[21.8,22],d:"End date not known yet",ms:1,tbc:1}]},
+ {n:"New lane",items:[
+]}
 ];
