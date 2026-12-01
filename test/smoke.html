@@ -222,7 +222,7 @@ smoke("12 second click opens inline title edit, Enter commits", async A => {
   ok(A.$("#cw").textContent.includes("Inline title"), "chart not updated");
 });
 
-smoke("13 Export copies data to the clipboard", async A => {
+smoke("13 Copy data copies data to the clipboard", async A => {
   A.edit(); A.$("#cp").click();
   await sleep(50);
   ok(A.w.__clip.length === 1, "writeText not called once");

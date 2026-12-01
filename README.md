@@ -38,14 +38,14 @@ Set `const editable=true` in `roadmap.js`, then click **Edit** in the top right.
 - **Delete** or **Backspace** deletes the selected item (not while typing in a field).
 - **Esc** or a click on an empty part of the chart unselects.
 - **Save** writes to `roadmap.js` through a file picker (Chrome or Edge only).
-- **Export** copies the new data to the clipboard. Paste it over everything from `const editable` down in `roadmap.js`.
+- **Copy data** copies the new data to the clipboard. Paste it over everything from `const editable` down in `roadmap.js`.
 - **Discard** reloads the page and drops unsaved changes.
 
 Save rewrites everything from the `const editable` line down, so keep the comment header above it.
 
 ## Open, Save, New, Autosave
 
-Chrome or Edge only (they need the File System Access API). Other browsers can still use **Export**.
+Chrome or Edge only (they need the File System Access API). Other browsers can still use **Copy data**.
 
 - **Open** (top right, in view and edit mode) picks a `roadmap.js` file, reads it without running it, and shows it. A file with code in it, or a syntax error, is refused with a message and the page is left as it was. If you have unsaved changes it asks first.
 - **Save** writes back to the same file, so you pick it once. The comment header above `const editable` is kept as it is. With no file chosen yet, Save asks for one.

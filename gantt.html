@@ -229,13 +229,14 @@ const pn=document.getElementById("pn");
 let fh=null,dirty=false;
 const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st";ub.style.cssText="font:12px system-ui,sans-serif;text-align:right";
 const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center";
-ta.innerHTML=`<button id="dc">Discard</button><button id="cp">Export</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
+ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
 const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.title="Open a roadmap.js file. Save then writes back to the same file";
 const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
 const abl=document.createElement("label");abl.style.cssText="display:none;align-items:center;gap:4px;font:12px system-ui,sans-serif";abl.title="Save 1.5 s after each change to the open file";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
-ta.prepend(ub);ta.append(tyb);ta.append(abl);ta.append(nb);ta.append(ob);ta.append(eb);document.body.append(ta);
+const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
+ta.append(ub,tyb,sp,nb,ob,abl,ta.querySelector("#cp"),ta.querySelector("#dc"),ta.querySelector("#sv"),eb);document.body.append(ta); // order: status, chart tools | file tools, Copy, Discard/Save, Edit/Done
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 eb.onclick=()=>{
  editing=!editing;
@@ -245,7 +246,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -347,10 +348,10 @@ async function save(isAuto){
   let fresh=false;
   if(!fh){
    if(isNew){
-    if(!window.showSaveFilePicker){st.textContent="Browser can't save to file. Use Export (or Chrome/Edge)";return}
+    if(!window.showSaveFilePicker){st.textContent="Browser can't save to file. Use Copy data (or Chrome/Edge)";return}
     fh=await showSaveFilePicker({suggestedName:"roadmap.js",id:"irm-roadmap",types:PICK_TYPES});fresh=true;
    }else{
-    if(!window.showOpenFilePicker){st.textContent="Browser can't save to file. Use Export (or Chrome/Edge)";return}
+    if(!window.showOpenFilePicker){st.textContent="Browser can't save to file. Use Copy data (or Chrome/Edge)";return}
     [fh]=await showOpenFilePicker({id:"irm-roadmap",types:PICK_TYPES});
    }
    picked=true;
