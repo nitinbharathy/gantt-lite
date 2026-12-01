@@ -3,7 +3,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f2937'/%3E%3Crect x='5' y='7' width='13' height='5' rx='2' fill='%23f472b6'/%3E%3Crect x='11' y='14' width='16' height='5' rx='2' fill='%2338bdf8'/%3E%3Crect x='18' y='21' width='9' height='5' rx='2' fill='%23fbbf24'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#fff;--ink:#1f2328;--mute:#656d76;--grid:#e6e8eb;--ms:#1B9E77}
-body{font:13px system-ui,sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:24px}
+body{font:13px system-ui,sans-serif;color:var(--ink);background:var(--bg) linear-gradient(135deg,#e8f0ff 0%,#f5ecff 50%,#e6f8ee 100%) fixed;margin:0;padding:24px}
 h1{font-size:16px;margin:0 0 4px}.sub{color:var(--mute);margin-bottom:12px}
 .legend{display:flex;gap:16px;margin-bottom:12px;flex-wrap:wrap}.legend span{display:flex;align-items:center;gap:6px}
 html,body{height:100%;overflow:hidden}body{box-sizing:border-box;display:flex;flex-direction:column}
@@ -232,7 +232,7 @@ if(editable){
 const pn=document.getElementById("pn");
 let fh=null,dirty=false;
 const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st";ub.style.cssText="font:12px system-ui,sans-serif;text-align:right";
-const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center";
+const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(31,35,40,.12),inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)";
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
@@ -251,7 +251,7 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";const dd=editing&&dirty;dcb.style.display=dd?"":"none";svb.style.display=dd?"":"none";eb.style.display=dd?"none":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -446,6 +446,18 @@ function laneEdit(l,field,g){
  inp.onblur=()=>fin(true);
 }
 
+// in-place chart heading edit (edit mode only): click the heading
+function titleEdit(){
+ const h=document.getElementById("h"),r=h.getBoundingClientRect(),inp=document.createElement("input");
+ inp.type="text";inp.value=model.title;
+ inp.style.cssText=`position:fixed;z-index:20;left:${r.left-4}px;top:${r.top-2}px;width:${Math.max(r.width+40,260)}px;font:${getComputedStyle(h).font};padding:2px 4px;border:1.5px solid #0969da;border-radius:4px;box-sizing:border-box`;
+ document.body.append(inp);inp.focus();inp.select();
+ let done=false;
+ const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();inp.remove();if(ok&&v!==model.title){model.title=v;mark(true);chrome()}};
+ inp.onkeydown=e=>{e.stopPropagation();if(e.key=="Enter")fin(true);else if(e.key=="Escape")fin(false)};
+ inp.onblur=()=>fin(true);
+}
+document.getElementById("h").addEventListener("click",()=>{if(editing)titleEdit()});
 // click on empty chart area deselects
 cw.addEventListener("click",e=>{
  if(!editing||(!sel&&!selL)||dragging||e.target.closest("g[data-i],g.add,g.ln,g.addl"))return;
