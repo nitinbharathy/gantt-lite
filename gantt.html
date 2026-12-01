@@ -421,8 +421,27 @@ cw.addEventListener("click",e=>{
  if(!editing||dragging)return;
  if(e.target.closest("g.addl")){const l={n:"New lane",items:[]};lanes.push(l);selL=l;sel=null;mark(true);render();panel();const t=document.getElementById("p_ln");if(t){t.focus();t.select()}return}
  const g=e.target.closest("g.ln");if(!g)return;
- selL=lanes[g.dataset.ln];sel=null;typesOpen=false;render();panel();
+ const lane=lanes[g.dataset.ln];
+ if(selL===lane){ // already selected: click again to edit in place (description text or the blank space below the name = description, else the name)
+  const desc=e.target.closest("text.m")||(!(lane.info&&lane.info.length)&&e.clientY-g.querySelector("text.lane").getBoundingClientRect().bottom>8);
+  laneEdit(lane,desc?"info":"n",g);return;
+ }
+ selL=lane;sel=null;typesOpen=false;render();panel();
 });
+// in-place lane name / description edit, same style as the bar title edit
+function laneEdit(l,field,g){
+ const isInfo=field=="info",nm=g.querySelector("text.lane").getBoundingClientRect(),ms=[...g.querySelectorAll("text.m")].map(t=>t.getBoundingClientRect()),inp=document.createElement("input");
+ const top=isInfo?(ms.length?ms[0].top:nm.bottom+4):nm.top,left=isInfo?(ms.length?ms[0].left:nm.left+10):nm.left;
+ inp.type="text";inp.value=isInfo?(l.info||[]).join(", "):l.n;inp.placeholder=isInfo?"Description":"";
+ inp.style.cssText=`position:fixed;z-index:20;left:${left-4}px;top:${top-4}px;width:${isInfo?Math.max(g.getBoundingClientRect().width,260):Math.max(nm.width+24,160)}px;font:12px system-ui,sans-serif;padding:2px 4px;border:1.5px solid #0969da;border-radius:4px;box-sizing:border-box`;
+ document.body.append(inp);inp.focus();inp.select();
+ let done=false;
+ const fin=ok=>{if(done)return;done=true;const v=inp.value.trim();inp.remove();
+  if(ok){if(isInfo){if(v!==(l.info||[]).join(", ")){if(v)l.info=[v];else delete l.info;mark(true)}}else if(v&&v!==l.n){l.n=v;mark(true)}}
+  render();panel()};
+ inp.onkeydown=e=>{e.stopPropagation();if(e.key=="Enter")fin(true);else if(e.key=="Escape")fin(false)};
+ inp.onblur=()=>fin(true);
+}
 
 // click on empty chart area deselects
 cw.addEventListener("click",e=>{

@@ -222,6 +222,27 @@ smoke("12 second click opens inline title edit, Enter commits", async A => {
   ok(A.$("#cw").textContent.includes("Inline title"), "chart not updated");
 });
 
+smoke("12b second click on a lane edits its name or description in place", async A => {
+  A.edit();
+  const nm = () => A.$("g.ln text.lane"), clk = el => el.dispatchEvent(new A.w.MouseEvent("click", {bubbles: true}));
+  clk(nm());
+  ok(!A.$("body > input[type=text]"), "inline input after first click");
+  clk(nm());
+  let inp = A.$("body > input[type=text]");
+  ok(inp, "no inline name input after second click");
+  inp.value = "Lane inline"; A.key(inp, "Enter");
+  same(A.js("lanes[0].n"), "Lane inline", "lane name not committed");
+  ok(!A.$("body > input[type=text]"), "input still present");
+  const d = A.$("g.ln text.m");
+  if (d) { // the first lane has a description: clicking it edits the description
+    clk(d);
+    inp = A.$("body > input[type=text]");
+    ok(inp, "no inline description input");
+    inp.value = "New description"; A.key(inp, "Enter");
+    same(A.js("lanes[0].info.join('|')"), "New description", "description not committed");
+  }
+});
+
 smoke("13 Copy data copies data to the clipboard", async A => {
   A.edit(); A.$("#cp").click();
   await sleep(50);
