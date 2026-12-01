@@ -39,9 +39,9 @@ const lanes=[
   {t:"Internal trial",k:"dev",s:[7,9],d:""},
   {t:"UAT + training",k:"uat",s:[10,12],d:""},
   {t:"Group 1 onboarding (manual)",k:"go",s:[11,15],d:""},
-  {t:"Messaging integration",k:"go",s:[9,13],d:""},
   {t:"Early access: Group 1 cutover",k:"go",s:[16,17],d:"Users switch over from the legacy tool",ms:1},
-  {t:"General release",k:"go",s:[22,22.2],d:"Open to all remaining groups",ms:1}]},
+  {t:"General release",k:"go",s:[22,22.2],d:"Open to all remaining groups",ms:1},
+  {t:"Messaging integration",k:"go",s:[9,13],d:""}]},
  {n:"Product B",items:[
   {t:"Scoping",k:"dev",s:[10,13],d:""},
   {t:"Internal trial",k:"dev",s:[13,15],d:""},
