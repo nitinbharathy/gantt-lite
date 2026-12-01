@@ -76,8 +76,8 @@ function renderGantt(model,opts){
  }
  rows.forEach(({l,lines,y,nr},li)=>{
   if(editing){const on=selL===l;s+=`<g class="ln" data-ln="${li}" style="cursor:pointer"><rect x="0" y="${y}" width="${LW-8}" height="${nr*RH}" rx="4" fill="${on?"#0969da":"#fff"}" fill-opacity="${on?.08:0}" ${on?'stroke="#0969da" stroke-dasharray="3 2"':""}/>`}
-  s+=`<text class="lane" x="0" y="${y+20}" font-weight="600">${esc(l.n)}</text>`;
-  lines.forEach((t,n)=>{s+=`<text class="m" x="10" y="${y+38+n*15}" xml:space="preserve" style="font-size:11px;white-space:pre">${esc(t)}</text>`});
+  s+=`<text class="lane" x="0" y="${y+20}" style="font-weight:600">${esc(l.n)}</text>`;
+  lines.forEach((t,n)=>{s+=`<text class="m" x="0" y="${y+38+n*15}" xml:space="preserve" style="font-size:11px;white-space:pre">${esc(t)}</text>`});
   if(editing)s+="</g>";
   s+=`<line x1="0" x2="${W}" y1="${y+nr*RH+PAD/2}" y2="${y+nr*RH+PAD/2}" stroke="#e6e8eb"/>`;
   if(editing)s+=`<g class="add" data-l="${li}" style="cursor:pointer"><rect x="${LW+2}" y="${y+l.items.length*RH+6}" width="86" height="20" rx="4" fill="#f6f8fa" stroke="#c9ced4" stroke-dasharray="3 2"/><text x="${LW+10}" y="${y+l.items.length*RH+20}" style="fill:#0969da">+ Add item</text></g>`;
