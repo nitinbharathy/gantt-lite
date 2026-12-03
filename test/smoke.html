@@ -119,10 +119,10 @@ smoke("5 drag moves, snaps, one undo step, redo, dirty status", async A => {
   ok(A.$("#st").textContent === "", "dirty before change");
   A.drag(0, 0, 3.3 * A.mw * A.scale(), 0);
   same(A.js("lanes[0].items[0].s"), [4.5, 10.5], "moved by 3.5 weeks, width kept");
-  ok(A.$("#st").textContent === "Unsaved changes", "no Unsaved changes after drag");
+  ok(saveBtnShown(A), "Save not offered after drag");
   A.key(A.d.body, "z", {ctrlKey: true});
   same(A.js("lanes[0].items[0].s"), [1, 7], "one Ctrl+Z restores");
-  ok(A.$("#st").textContent === "", "status not cleared after undo");
+  ok(!saveBtnShown(A), "Save still offered after undo back to saved");
   A.key(A.d.body, "z", {ctrlKey: true, shiftKey: true});
   same(A.js("lanes[0].items[0].s"), [4.5, 10.5], "Ctrl+Shift+Z redo");
   A.key(A.d.body, "z", {ctrlKey: true});
@@ -301,7 +301,8 @@ const renameLane = (A, li, name) => {
 };
 const parsed = (A, text) => { A.w.__t = text; return A.js("parseRoadmap(__t)"); };
 const live = (A) => A.js("({title:model.title,kinds,lanes})");
-const saveBtnShown = (A) => A.$("#sv").parentNode.style.visibility !== "hidden";
+const saveBtnShown = (A) => !A.$("#sv").disabled; // Save is enabled only while there is something to save
+const isSaved = (A) => /^(Saved|Autosaved)$/.test(A.$("#sv").textContent);
 
 smoke("14 Open applies another plan, not dirty", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
@@ -334,10 +335,10 @@ smoke("15 Open of a file with code shows an error and keeps the chart", async A 
 
 smoke("16 Save after Open writes header + ser() to the same handle", async A => {
   const h = fakeFile("other.js", OTHER), other = fakeFile("wrong.js", "x"); stubPickers(A, h, other);
-  A.edit(); A.$("#op").click(); await until(() => /^Open/.test(A.$("#st").textContent));
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
   renameLane(A, 1, "Beta renamed");
   ok(saveBtnShown(A), "not dirty after edit");
-  A.$("#sv").click(); await until(() => h.writes === 1 && /^Saved/.test(A.$("#st").textContent));
+  A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   same(A.calls, {open: 1, save: 0}, "picker calls (only the Open one)");
   same(h.writes, 1, "writes to the opened handle");
   same(other.writes, 0, "other handle untouched");
@@ -346,17 +347,17 @@ smoke("16 Save after Open writes header + ser() to the same handle", async A => 
   same(r.error, null, "re-parse error");
   same({title: r.data.title, kinds: r.data.kinds, lanes: r.data.lanes}, live(A), "written data equals live data");
   same(r.data.lanes[1].n, "Beta renamed", "edit saved");
-  ok(!saveBtnShown(A) && A.$("#st").textContent === "Saved", "status after save: " + A.$("#st").textContent);
-  renameLane(A, 1, "Beta again"); A.$("#sv").click(); await until(() => h.writes === 2 && /^Saved/.test(A.$("#st").textContent));
+  ok(A.$("#sv").textContent === "Saved", "button after save: " + A.$("#sv").textContent);
+  renameLane(A, 1, "Beta again"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
   same(A.calls.open, 1, "second Save asked for a file"); same(h.writes, 2, "second write");
 });
 
 smoke("17 Save with no handle uses the open picker once", async A => {
   const h = fakeFile("roadmap.js", "// head\n" + OTHER.slice(OTHER_HEAD.length)); stubPickers(A, h);
-  A.edit(); renameLane(A, 0, "Changed"); A.$("#sv").click(); await until(() => h.writes === 1 && /^Saved/.test(A.$("#st").textContent));
+  A.edit(); renameLane(A, 0, "Changed"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   same(A.calls.open, 1, "first Save picker"); same(h.writes, 1, "written");
   ok(h.text.startsWith("// head\nconst editable="), "header");
-  renameLane(A, 0, "Changed 2"); A.$("#sv").click(); await until(() => h.writes === 2 && /^Saved/.test(A.$("#st").textContent));
+  renameLane(A, 0, "Changed 2"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
   same(A.calls.open, 1, "second Save picker"); same(h.writes, 2, "second write");
 });
 
@@ -367,13 +368,13 @@ smoke("18 New: one empty lane, first Save asks once with the default header", as
   same(A.$("#h").textContent, "New plan", "heading");
   ok(A.$("#cw").textContent.includes("Lane 1"), "lane not drawn");
   ok(A.$("#lg").textContent.includes("Development"), "types lost");
-  A.$("#sv").click(); await until(() => h.writes === 1 && /^Saved/.test(A.$("#st").textContent));
+  A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   same(A.calls, {open: 0, save: 1}, "save picker once");
   ok(h.text.startsWith("// Roadmap data. Format and rules: see ROADMAP-FORMAT.md\nconst editable="), "default header: " + h.text.slice(0, 80));
   const r = parsed(A, h.text); same(r.error, null, "re-parse");
   same(r.data.lanes, [{n: "Lane 1", items: []}], "written lanes");
   same(r.data.lulls, [], "lulls");
-  renameLane(A, 0, "Lane renamed"); A.$("#sv").click(); await until(() => h.writes === 2 && /^Saved/.test(A.$("#st").textContent));
+  renameLane(A, 0, "Lane renamed"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
   same(A.calls.save, 1, "second Save asked again"); same(h.writes, 2, "second write");
   same(parsed(A, h.text).data.lanes[0].n, "Lane renamed", "second write content");
 });
@@ -381,32 +382,32 @@ smoke("18 New: one empty lane, first Save asks once with the default header", as
 smoke("19 Autosave writes once after the debounce", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
   A.w.AUTOSAVE_MS = 150;
-  A.edit(); A.$("#op").click(); await until(() => /^Open/.test(A.$("#st").textContent));
-  ok(A.$("#as").parentNode.style.display !== "none", "Autosave box hidden in edit mode");
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  ok(!A.$("#as").disabled, "Autosave box disabled with a file open");
   A.$("#as").click();
   renameLane(A, 1, "B1"); await sleep(50); renameLane(A, 1, "B2");
   await sleep(100); same(h.writes, 0, "written before the debounce ended");
-  await until(() => /^Saved/.test(A.$("#st").textContent)); await sleep(400); // then wait a little more to see that it stays at one write
+  await until(() => isSaved(A)); await sleep(400); // then wait a little more to see that it stays at one write
   same(h.writes, 1, "writes after debounce");
   same(parsed(A, h.text).data.lanes[1].n, "B2", "last edit saved");
-  ok(A.$("#st").textContent === "Saved", "status " + A.$("#st").textContent);
+  ok(A.$("#sv").textContent === "Autosaved", "button " + A.$("#sv").textContent);
   A.$("#as").click(); // leave the stored choice off
 });
 
-smoke("20 Autosave option appears only once a file is open", async A => {
+smoke("20 Autosave option can be turned on only once a file is open", async A => {
   stubPickers(A, fakeFile("x.js", OTHER), fakeFile("y.js", ""));
   A.edit();
-  ok(A.$("#as").parentNode.style.display === "none", "visible without a file");
-  A.$("#op").click(); await until(() => A.$("#as").parentNode.style.display !== "none");
-  ok(A.$("#as").parentNode.style.display !== "none", "hidden with a file");
+  ok(A.$("#as").disabled, "enabled without a file");
+  A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  ok(!A.$("#as").disabled, "disabled with a file");
   A.$("#nw").click();
-  ok(A.$("#as").parentNode.style.display === "none", "visible after New");
+  ok(A.$("#as").disabled, "enabled after New");
 });
 
 smoke("21 Autosave refuses to overwrite a file changed on disk", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
   A.w.AUTOSAVE_MS = 100;
-  A.edit(); A.$("#op").click(); await until(() => /^Open/.test(A.$("#st").textContent)); A.$("#as").click();
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A)); A.$("#as").click();
   h.mod += 5000; h.text = h.text.replace("Other plan", "Changed outside"); // external edit
   const outside = h.text;
   renameLane(A, 1, "Mine"); await sleep(400);
@@ -414,9 +415,10 @@ smoke("21 Autosave refuses to overwrite a file changed on disk", async A => {
   same(h.text, outside, "file touched");
   ok(A.$("#st").textContent.startsWith("File changed on disk. Not saved."), "message: " + A.$("#st").textContent);
   ok(!A.$("#as").checked, "autosave still on");
+  same(A.$("#sv").textContent, "Retry save", "button after conflict");
   A.w.confirm = () => false; A.$("#sv").click(); await sleep(300);
   same(h.writes, 0, "Save overwrote after a declined confirm");
-  A.w.confirm = () => true; A.$("#sv").click(); await until(() => h.writes === 1 && /^Saved/.test(A.$("#st").textContent));
+  A.w.confirm = () => true; A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   same(h.writes, 1, "manual Save did not overwrite after confirm");
   same(parsed(A, h.text).data.lanes[1].n, "Mine", "saved content");
 });
@@ -424,7 +426,7 @@ smoke("21 Autosave refuses to overwrite a file changed on disk", async A => {
 smoke("22 undo and redo work after Open and do not cross it", async A => {
   stubPickers(A, fakeFile("other.js", OTHER));
   A.edit(); A.drag(0, 0, 40, 0); // an edit in the old plan, then Open (confirm is stubbed to true)
-  A.$("#op").click(); await until(() => /^Open/.test(A.$("#st").textContent));
+  A.$("#op").click(); await until(() => isSaved(A));
   A.key(A.d.body, "z", {ctrlKey: true});
   same(A.js("lanes.map(l=>l.n)"), ["Alpha lane", "Beta lane"], "undo went back into the old plan");
   renameLane(A, 0, "Renamed");
@@ -432,7 +434,7 @@ smoke("22 undo and redo work after Open and do not cross it", async A => {
   same(A.js("lanes[0].n"), "Alpha lane", "undo");
   A.key(A.d.body, "z", {ctrlKey: true, shiftKey: true});
   same(A.js("lanes[0].n"), "Renamed", "redo");
-  ok(A.$("#st").textContent === "Unsaved changes", "status " + A.$("#st").textContent);
+  same(A.$("#sv").textContent, "Save", "button when unsaved");
 });
 
 (async () => {

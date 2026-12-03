@@ -18,7 +18,17 @@ text{font:12px system-ui,sans-serif;fill:var(--ink)}.m{fill:var(--mute)}
 #pn input[type=text],#pn select,#pn input[type=number]{font:12px system-ui,sans-serif;padding:3px 5px}
 #pn .chk{flex-direction:row;align-items:center;gap:4px}
 button{font:12px system-ui,sans-serif;padding:4px 8px;cursor:pointer}
-#st{color:var(--mute)}#st.dirty{color:#d1242f}
+/* toolbar buttons: one look; .seg joins neighbouring buttons into a single segmented control */
+#tbar button{font:12px/1 system-ui,sans-serif;height:28px;padding:0 11px;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid rgba(31,35,40,.18);border-radius:7px;cursor:pointer;transition:background .12s,border-color .12s}
+#tbar button:hover:not(:disabled){background:#fff;border-color:rgba(31,35,40,.38)}
+#tbar button:active:not(:disabled){background:#e9edf1}
+#tbar button:disabled{color:#8c959f;background:rgba(255,255,255,.35);border-color:rgba(31,35,40,.1);cursor:default}
+#tbar button:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+#tbar .seg{display:inline-flex;position:relative}#tbar .seg>button+button{margin-left:-1px}
+#tbar .seg>button:not(:last-of-type){border-top-right-radius:0;border-bottom-right-radius:0}#tbar .seg>button:not(:first-of-type){border-top-left-radius:0;border-bottom-left-radius:0}
+#tbar .seg>button:hover:not(:disabled),#tbar .seg>button:focus-visible{position:relative;z-index:1}
+#tbar #mb{padding:0 8px;font-size:13px}
+#st{position:absolute;top:calc(100% + 8px);right:0;max-width:380px;padding:4px 10px;border-radius:10px;font:12px system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}#st:empty{display:none}#st.dirty{color:#d1242f}
 </style></head><body>
 <h1 id="h"></h1>
 <div id="cw"></div>
@@ -231,20 +241,38 @@ const ser=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,l
 if(editable){
 const pn=document.getElementById("pn");
 let fh=null,dirty=false;
-const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st";ub.style.cssText="font:12px system-ui,sans-serif;text-align:right;min-width:104px";
+const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st"; // messages show as a small note under the toolbar, so they never change its width
 const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-const ta=document.createElement("div");ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(31,35,40,.12),inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)";
-ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv" style="background:#0969da;color:#fff;border:1px solid #0969da;border-radius:4px">Save</button>`;
+const ta=document.createElement("div");ta.id="tbar";ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(31,35,40,.12),inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)";
+ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
 const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.title="Open a roadmap.js file. Save then writes back to the same file";
 const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
-const abl=document.createElement("label");abl.style.cssText="display:none;align-items:center;gap:4px;font:12px system-ui,sans-serif";abl.title="Save 1.5 s after each change to the open file";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
+const abl=document.createElement("label");abl.style.cssText="display:flex;align-items:center;gap:6px;font:12px system-ui,sans-serif";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
+// the menu button holds settings. It opens under the toolbar and closes on a click elsewhere or Escape
+const mb=document.createElement("button");mb.id="mb";mb.textContent="▾";mb.title="Save options";
+const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 14px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";mn.append(abl);
+const mwrap=document.createElement("span");mwrap.className="seg"; // Save and the menu arrow form one split button (Save is added to it below)
+mb.onclick=()=>{mn.style.display=mn.style.display=="none"?"block":"none"};
+document.addEventListener("click",e=>{if(!mwrap.contains(e.target))mn.style.display="none"});
+document.addEventListener("keydown",e=>{if(e.key=="Escape")mn.style.display="none"});
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
 const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
-const ds=document.createElement("span");ds.style.cssText="display:flex;gap:16px;justify-content:flex-end";ds.append(ta.querySelector("#dc"),ta.querySelector("#sv"));const ew=document.createElement("span");ew.style.cssText="display:grid;justify-items:end";for(const e of [ds,eb])e.style.gridArea="1/1";ew.append(ds,eb); // Discard+Save and Edit/Done share one slot, so the toolbar does not change width
-const sp2=sp.cloneNode();sp2.id="sp2";ta.append(tyb,udb,rdb,sp,nb,ob,sp2,fnm,ub,abl,ta.querySelector("#cp"),ew);document.body.append(ta); // order: chart tools | file tools | file name, status, Autosave, Copy, Discard/Save, Edit/Done
+const sp2=sp.cloneNode();sp2.id="sp2";const ur=document.createElement("span");ur.className="seg";ur.append(udb,rdb); // Undo and Redo are one joined pair
+mwrap.append(ta.querySelector("#sv"),mb,mn);
+ta.append(tyb,ur,sp,nb,ob,sp2,fnm,ub,ta.querySelector("#dc"),ta.querySelector("#cp"),mwrap,eb);document.body.append(ta); // order: chart tools | file tools | file name, (message note), Discard, Copy, Save+arrow menu, Edit/Done
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
+// the one Save button shows the save state: Save, Saving..., Saved. With Autosave on: Autosaving..., Autosaved. After a conflict: Retry save
+function svUpd(){
+ const bad=conflict&&dirty,live=auto&&!!fh;let t,on=true,col="";
+ if(saving){t="Saving…";on=false}
+ else if(bad){t="Retry save";col="background:#d1242f;color:#fff;border-color:#d1242f"}
+ else if(dirty){t=live?"Autosaving…":"Save";col="background:#0969da;color:#fff;border-color:#0969da"}
+ else{t=!fh?"Save":live?"Autosaved":"Saved";on=false}
+ svb.textContent=t;svb.disabled=!on;svb.style.cssText="width:104px;"+col;
+ svb.title=bad?CONFLICT:live?"Autosave is on. Click to save now (Ctrl+S)":"Save to the open file (Ctrl+S)";
+}
 eb.onclick=()=>{
  editing=!editing;
  eb.textContent=editing?"Done":"Edit";
@@ -253,13 +281,13 @@ eb.onclick=()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"";fnm.title=fh?"Open file: "+fh.name:"";fnm.style.display=fh?"":"none";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";const dd=editing&&dirty;ds.style.visibility=dd?"":"hidden";eb.style.visibility=dd?"hidden":"";cpb.style.display=editing?"":"none";if(typeof abl!="undefined")abl.style.display=editing&&fh&&window.showOpenFilePicker?"":"none";tyb.style.display=editing?"":"none";udb.style.display=rdb.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{fnm.textContent=fh?fh.name:"";fnm.title=fh?"Open file: "+fh.name:"";fnm.style.display=fh?"":"none";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
-let lastMod=null,auto=false,at=null,conflict=false; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
+let isNew=false,saving=false,lastMod=null,auto=false,at=null,conflict=false; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
 const CONFLICT="File changed on disk. Not saved. Reload (Discard) or Save to overwrite";
-const setDirty=d=>{dirty=d;st.textContent=d?(conflict?CONFLICT:"Unsaved changes"):"";st.className=d?"dirty":"";upd();if(d)autoSched();else{clearTimeout(at);at=null}};
+const setDirty=d=>{dirty=d;st.textContent=d&&conflict?CONFLICT:"";st.className=d?"dirty":"";upd();if(d)autoSched();else{clearTimeout(at);at=null}};
 function commit(){
  clearTimeout(ct);ct=null;const n=snap0();if(n===cur)return;
  undoS.push({s:cur,sel:selAt});if(undoS.length>MAXU)undoS.shift();redoS=[];cur=n;selAt=where(sel);
@@ -347,10 +375,10 @@ ob.onclick=async()=>{
  }catch(err){if(err.name!="AbortError")st.textContent="Open failed: "+err.message}
 };
 const HDR="// Roadmap data. Format and rules: see ROADMAP-FORMAT.md\n"; // comment header for a file created by Save (New plan)
-let isNew=false,saving=false; // isNew: a New plan with no file yet, so the first Save asks where to create it
+// isNew: a New plan with no file yet, so the first Save asks where to create it
 // write the plan to fh (asking for a file first if there is none). The comment header above "const editable=" is kept as it is in the file.
 async function save(isAuto){
- if(saving||(isAuto&&!fh))return;saving=true;
+ if(saving||(isAuto&&!fh))return;saving=true;svUpd();
  let picked=false;
  try{
   let fresh=false;
@@ -380,10 +408,9 @@ async function save(isAuto){
   const f2=await fh.getFile();
   if(await f2.text()!==text)throw new Error("the file does not hold what was written");
   lastMod=f2.lastModified;conflict=false;isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
-  st.textContent=dirty?"Saved (changes since then are unsaved)":"Saved";
   if(picked)idbPut(fh);
  }catch(err){if(picked&&fh){fh=null;upd()}if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
- finally{saving=false}
+ finally{saving=false;svUpd()}
 }
 document.getElementById("sv").onclick=()=>save(false);
 // Autosave: AUTOSAVE_MS after the last change (window.AUTOSAVE_MS overrides it, for tests). Never without a file handle, never while dragging.
@@ -392,7 +419,7 @@ function autoGo(){at=null;if(dragging)return autoSched();if(auto&&fh&&dirty)retu
 try{auto=localStorage.getItem("gantt-autosave")=="1"&&!!window.showOpenFilePicker}catch(e){}
 abx.checked=auto;
 abx.onchange=async()=>{auto=abx.checked;conflict=false;try{localStorage.setItem("gantt-autosave",auto?"1":"0")}catch(e){}
- if(dirty)autoSched()};
+ if(dirty)autoSched();svUpd()};
 // Ctrl+S / Cmd+S saves (also while typing in a field)
 document.addEventListener("keydown",e=>{
  if(!editing||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!="s")return;
@@ -404,7 +431,6 @@ nb.onclick=()=>{
  applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
  fh=null;lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
  saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
- st.textContent="New plan, not saved yet";
 };
 // on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
 (async()=>{
