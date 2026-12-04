@@ -293,6 +293,7 @@ eb.onclick=async()=>{
   const a=await ask3("You have unsaved changes.");
   if(a=="stay")return;
   if(a=="discard"){dirty=false;location.reload();return}
+  while(saving)await new Promise(r=>setTimeout(r,50)); // an autosave is already writing: let it finish, then save what is left
   await save(false);if(dirty)return; // the save failed or was cancelled: stay in edit mode
  }
  editing=!editing;

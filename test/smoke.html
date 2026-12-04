@@ -451,6 +451,17 @@ smoke("23 View with unsaved changes asks: Continue editing, Save or Discard", as
   A.$("#ask3 [value=save]").click(); await until(() => h.writes === 1 && A.btn("Edit") && h.text.includes("Asked"));
   same(parsed(A, h.text).data.lanes.map(l => l.n), ["Alpha lane", "Asked"], "saved from the dialog");
 });
+smoke("24 View while a save is still running waits for it and leaves edit mode", async A => {
+  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
+  const cw = h.createWritable; h.createWritable = async () => { const w = await cw(); const c = w.close; w.close = async () => { await sleep(300); await c(); }; return w; };
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  renameLane(A, 1, "Slow");
+  A.$("#sv").click(); await until(() => A.$("#sv").textContent === "Saving…");
+  renameLane(A, 0, "Slower"); // edited again while the save runs
+  A.btn("View").click(); await until(() => A.$("#ask3"));
+  A.$("#ask3 [value=save]").click(); await until(() => A.btn("Edit"), 3000);
+  ok(h.text.includes("Slower"), "change was not saved: " + h.writes + " " + h.text.slice(-300));
+});
 
 (async () => {
   let pass = 0, fails = [];
