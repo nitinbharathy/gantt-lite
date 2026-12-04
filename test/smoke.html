@@ -95,9 +95,9 @@ smoke("2 hover tip shows title and weeks", async A => {
 smoke("3 Edit button toggles editing", async A => {
   ok(!A.$("#cw").textContent.includes("+ Add item"), "Add item present in view mode");
   A.edit();
-  ok(A.btn("Done") && !A.btn("Edit"), "button should read Done");
+  ok(A.btn("View") && !A.btn("Edit"), "button should read View");
   ok(A.$("#cw").textContent.includes("+ Add item"), "no + Add item");
-  A.btn("Done").click();
+  A.btn("View").click();
   ok(A.btn("Edit") && !A.$("#cw").textContent.includes("+ Add item"), "did not toggle back");
 });
 
@@ -435,6 +435,21 @@ smoke("22 undo and redo work after Open and do not cross it", async A => {
   A.key(A.d.body, "z", {ctrlKey: true, shiftKey: true});
   same(A.js("lanes[0].n"), "Renamed", "redo");
   same(A.$("#sv").textContent, "Save", "button when unsaved");
+});
+
+smoke("23 View with unsaved changes asks: Continue editing, Save or Discard", async A => {
+  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  A.btn("View").click(); await sleep(50);
+  ok(!A.$("#ask3"), "asked although nothing is unsaved"); ok(A.btn("Edit"), "did not leave edit mode when clean");
+  A.btn("Edit").click(); renameLane(A, 1, "Asked");
+  A.btn("View").click(); await until(() => A.$("#ask3"));
+  ok(A.$("#ask3").textContent.includes("unsaved"), "dialog text");
+  A.$("#ask3 [value=stay]").click(); await until(() => !A.$("#ask3")); await sleep(100);
+  ok(!A.$("#ask3") && A.btn("View"), "Continue editing did not stay in edit mode"); same(h.writes, 0, "wrote on Continue editing");
+  A.btn("View").click(); await until(() => A.$("#ask3"));
+  A.$("#ask3 [value=save]").click(); await until(() => h.writes === 1 && A.btn("Edit") && h.text.includes("Asked"));
+  same(parsed(A, h.text).data.lanes.map(l => l.n), ["Alpha lane", "Asked"], "saved from the dialog");
 });
 
 (async () => {

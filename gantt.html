@@ -19,15 +19,17 @@ text{font:12px system-ui,sans-serif;fill:var(--ink)}.m{fill:var(--mute)}
 #pn .chk{flex-direction:row;align-items:center;gap:4px}
 button{font:12px system-ui,sans-serif;padding:4px 8px;cursor:pointer}
 /* toolbar buttons: one look; .seg joins neighbouring buttons into a single segmented control */
-#tbar button{font:12px/1 system-ui,sans-serif;height:28px;padding:0 11px;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid rgba(31,35,40,.18);border-radius:7px;cursor:pointer;transition:background .12s,border-color .12s}
-#tbar button:hover:not(:disabled){background:#fff;border-color:rgba(31,35,40,.38)}
-#tbar button:active:not(:disabled){background:#e9edf1}
-#tbar button:disabled{color:#8c959f;background:rgba(255,255,255,.35);border-color:rgba(31,35,40,.1);cursor:default}
-#tbar button:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+:is(#tbar,#ask3) button{font:12px/1 system-ui,sans-serif;height:28px;padding:0 11px;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid rgba(31,35,40,.18);border-radius:7px;cursor:pointer;transition:background .12s,border-color .12s}
+:is(#tbar,#ask3) button:hover:not(:disabled){background:#fff;border-color:rgba(31,35,40,.38)}
+:is(#tbar,#ask3) button:active:not(:disabled){background:#e9edf1}
+:is(#tbar,#ask3) button:disabled{color:#8c959f;background:rgba(255,255,255,.35);border-color:rgba(31,35,40,.1);cursor:default}
+:is(#tbar,#ask3) button:focus-visible{outline:2px solid #0969da;outline-offset:1px}
 #tbar .seg{display:inline-flex;position:relative}#tbar .seg>button+button{margin-left:-1px}
 #tbar .seg>button:not(:last-of-type){border-top-right-radius:0;border-bottom-right-radius:0}#tbar .seg>button:not(:first-of-type){border-top-left-radius:0;border-bottom-left-radius:0}
 #tbar .seg>button:hover:not(:disabled),#tbar .seg>button:focus-visible{position:relative;z-index:1}
 #tbar #mb{padding:0 8px;font-size:13px}
+#tbar button[data-ic]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#tbar button[data-ic]::before{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 #st{position:absolute;top:calc(100% + 8px);right:0;max-width:380px;padding:4px 10px;border-radius:10px;font:12px system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}#st:empty{display:none}#st.dirty{color:#d1242f}
 </style></head><body>
 <h1 id="h"></h1>
@@ -260,23 +262,42 @@ document.addEventListener("keydown",e=>{if(e.key=="Escape")mn.style.display="non
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
 const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
 const sp2=sp.cloneNode();sp2.id="sp2";const ur=document.createElement("span");ur.className="seg";ur.append(udb,rdb); // Undo and Redo are one joined pair
+// toolbar icons: line icons drawn as CSS masks (so they take the text colour) and picked with a data-ic attribute. They add no text, so labels stay as they are
+const ICONS={types:"M20 12l-8 8-9-9V3h8zM7.5 7.5h.01",undo:"M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3",redo:"M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3",new:"M14 3H6v18h12V7zM14 3v4h4M12 11v6M9 14h6",open:"M3 6h6l2 2h10v11H3z",reopen:"M20 11a8 8 0 10-2 6M20 4v7h-7",discard:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",copy:"M8 8h12v12H8zM4 16V4h12",save:"M5 3h12l4 4v14H5zM8 3v6h8V3M8 21v-7h8v7",saving:"M20 11a8 8 0 10-2 6M20 4v7h-7",saved:"M5 12l5 5 9-10",edit:"M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",view:"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6"};
+document.head.append(Object.assign(document.createElement("style"),{textContent:Object.entries(ICONS).map(([k,d])=>`#tbar [data-ic=${k}]{--i:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")}`).join(" ")}));
+const ic=(b,k)=>{b.dataset.ic=k};
 mwrap.append(ta.querySelector("#sv"),mb,mn);
 ta.append(tyb,ur,sp,nb,ob,sp2,fnm,ub,ta.querySelector("#dc"),ta.querySelector("#cp"),mwrap,eb);document.body.append(ta); // order: chart tools | file tools | file name, (message note), Discard, Copy, Save+arrow menu, Edit/Done
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
+ic(tyb,"types");ic(udb,"undo");ic(rdb,"redo");ic(nb,"new");ic(ob,"open");ic(dcb,"discard");ic(cpb,"copy");ic(eb,"edit");
 // the one Save button shows the save state: Save, Saving..., Saved. With Autosave on: Autosaving..., Autosaved. After a conflict: Retry save
 function svUpd(){
  const bad=conflict&&dirty,live=auto&&!!fh;let t,on=true,col="";
  if(saving){t="Saving…";on=false}
- else if(bad){t="Retry save";col="background:#d1242f;color:#fff;border-color:#d1242f"}
- else if(dirty){t=live?"Autosaving…":"Save";col="background:#0969da;color:#fff;border-color:#0969da"}
+ else if(bad){t="Retry save";col="background:#ffebe9;color:#cf222e;border-color:#ff8182"}
+ else if(dirty){t=live?"Autosaving…":"Save";col="background:#ddf4ff;color:#0969da;border-color:#54aeff"}
  else{t=!fh?"Save":live?"Autosaved":"Saved";on=false}
- svb.textContent=t;svb.disabled=!on;svb.style.cssText="width:104px;"+col;
+ svb.textContent=t;ic(svb,saving?"saving":!on?(fh?"saved":"save"):"save");svb.disabled=!on;svb.style.cssText="width:118px;"+col;
  svb.title=bad?CONFLICT:live?"Autosave is on. Click to save now (Ctrl+S)":"Save to the open file (Ctrl+S)";
 }
-eb.onclick=()=>{
+// three-way prompt in a small dialog: resolves to "save", "discard" or "stay" (Escape = stay)
+function ask3(msg){return new Promise(res=>{
+ const d=document.createElement("dialog");d.id="ask3";d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:18px 20px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);max-width:340px";
+ d.innerHTML=`<div style="margin-bottom:16px">${msg}</div><div style="display:flex;gap:8px;justify-content:flex-end"><button value="discard" style="color:#cf222e;border-color:#cf222e">Discard changes</button><button value="stay">Continue editing</button><button value="save" style="background:#0969da;color:#fff;border-color:#0969da">Save</button></div>`;
+ d.querySelectorAll("button").forEach(b=>b.onclick=()=>{d.remove();res(b.value)}); // answer at once, no waiting for a close event
+ d.addEventListener("cancel",e=>{e.preventDefault();d.remove();res("stay")}); // Escape
+ document.body.append(d);d.showModal();d.querySelector("[value=save]").focus();
+})}
+eb.onclick=async()=>{
+ if(editing&&dirty){ // leaving edit mode with unsaved changes: ask first
+  const a=await ask3("You have unsaved changes.");
+  if(a=="stay")return;
+  if(a=="discard"){dirty=false;location.reload();return}
+  await save(false);if(dirty)return; // the save failed or was cancelled: stay in edit mode
+ }
  editing=!editing;
- eb.textContent=editing?"Done":"Edit";
- eb.title=editing?"Drag a bar to move, drag its ends to resize, click to edit":"";upd();
+ eb.textContent=editing?"View":"Edit";ic(eb,editing?"view":"edit");
+ eb.title=editing?"Close editing and go back to the read-only view":"";upd();
  sel=null;selL=null;typesOpen=false;cw.style.cursor="";render();panel();
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
@@ -437,7 +458,7 @@ nb.onclick=()=>{
  try{
   const h=await idbGet();if(!h||!window.showOpenFilePicker)return;
   if(await h.queryPermission({mode:"readwrite"})=="granted"){await loadHandle(h,false);return}
-  const b=document.createElement("button");b.textContent="Reopen "+h.name;b.title="The browser needs a click to allow access to the file again";
+  const b=document.createElement("button");b.textContent="Reopen "+h.name;ic(b,"reopen");b.title="The browser needs a click to allow access to the file again";
   b.onclick=async()=>{try{if(await h.requestPermission({mode:"readwrite"})=="granted"){b.remove();await loadHandle(h,true)}}catch(err){st.textContent="Reopen failed: "+err.message}};
   ub.after(b);
  }catch(err){}
