@@ -285,6 +285,7 @@ function ask3(msg){return new Promise(res=>{
  const d=document.createElement("dialog");d.id="ask3";d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:18px 20px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);max-width:340px";
  d.innerHTML=`<div style="margin-bottom:16px">${msg}</div><div style="display:flex;gap:8px;justify-content:flex-end"><button value="discard" style="color:#cf222e;border-color:#cf222e">Discard changes</button><button value="stay">Continue editing</button><button value="save" style="background:#0969da;color:#fff;border-color:#0969da">Save</button></div>`;
  d.querySelectorAll("button").forEach(b=>b.onclick=()=>{d.remove();res(b.value)}); // answer at once, no waiting for a close event
+ d.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=="s"){e.preventDefault();d.querySelector("[value=save]").click()}}); // Ctrl+S answers Save
  d.addEventListener("cancel",e=>{e.preventDefault();d.remove();res("stay")}); // Escape
  document.body.append(d);d.showModal();d.querySelector("[value=save]").focus();
 })}
@@ -335,7 +336,7 @@ const mark=d=>{
  else commit();
 };
 document.addEventListener("keydown",e=>{
- if(!editing||!(e.ctrlKey||e.metaKey)||e.target.closest("input,select,textarea,[contenteditable]"))return;
+ if(document.getElementById("ask3")||!editing||!(e.ctrlKey||e.metaKey)||e.target.closest("input,select,textarea,[contenteditable]"))return; // shortcuts are off while the unsaved-changes dialog is open
  const k=e.key.toLowerCase();
  if(k=="z"&&!e.shiftKey){e.preventDefault();undo()}
  else if((k=="z"&&e.shiftKey)||k=="y"){e.preventDefault();redo()}
@@ -444,7 +445,7 @@ abx.onchange=async()=>{auto=abx.checked;conflict=false;try{localStorage.setItem(
  if(dirty)autoSched();svUpd()};
 // Ctrl+S / Cmd+S saves (also while typing in a field)
 document.addEventListener("keydown",e=>{
- if(!editing||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!="s")return;
+ if(document.getElementById("ask3")||!editing||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!="s")return;
  e.preventDefault();save(false);
 });
 nb.onclick=()=>{
@@ -603,10 +604,10 @@ function inlineEdit(it,li,ii){
  inp.onkeydown=e=>{e.stopPropagation();if(e.key=="Enter")fin(true);else if(e.key=="Escape")fin(false)};
  inp.onblur=()=>fin(true);
 }
-document.addEventListener("keydown",e=>{if(e.key=="Escape"&&editing&&(sel||selL)&&!dragging){sel=null;selL=null;render();panel()}});
+document.addEventListener("keydown",e=>{if(!document.getElementById("ask3")&&e.key=="Escape"&&editing&&(sel||selL)&&!dragging){sel=null;selL=null;render();panel()}});
 // Delete / Backspace removes the selected item (not while typing in a field)
 document.addEventListener("keydown",e=>{
- if((e.key!="Delete"&&e.key!="Backspace")||!editing||!sel||dragging)return;
+ if(document.getElementById("ask3")||(e.key!="Delete"&&e.key!="Backspace")||!editing||!sel||dragging)return;
  if(e.target.closest("input,select,textarea,[contenteditable]"))return;
  e.preventDefault();
  const l=lanes.find(l=>l.items.includes(sel));if(!l)return;

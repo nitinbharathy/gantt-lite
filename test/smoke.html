@@ -463,6 +463,20 @@ smoke("24 View while a save is still running waits for it and leaves edit mode",
   ok(h.text.includes("Slower"), "change was not saved: " + h.writes + " " + h.text.slice(-300));
 });
 
+smoke("25 keys while the unsaved-changes dialog is open: Ctrl+Z ignored, Esc continues editing, Ctrl+S saves", async A => {
+  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  renameLane(A, 1, "Keys");
+  A.btn("View").click(); await until(() => A.$("#ask3"));
+  A.key(A.$("#ask3"), "z", {ctrlKey: true}); await sleep(50);
+  ok(A.$("#ask3") && saveBtnShown(A), "Ctrl+Z undid the change under the dialog");
+  A.$("#ask3").dispatchEvent(new A.w.Event("cancel", {cancelable: true})); await sleep(100); // what the browser fires for Escape
+  ok(!A.$("#ask3") && A.btn("View"), "Escape did not continue editing"); same(h.writes, 0, "wrote on Escape");
+  A.btn("View").click(); await until(() => A.$("#ask3"));
+  A.key(A.$("#ask3"), "s", {ctrlKey: true}); await until(() => h.writes === 1 && A.btn("Edit"), 3000);
+  ok(h.text.includes("Keys"), "Ctrl+S in the dialog did not save");
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
