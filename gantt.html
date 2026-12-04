@@ -290,6 +290,7 @@ function ask3(msg){return new Promise(res=>{
  document.body.append(d);d.showModal();d.querySelector("[value=save]").focus();
 })}
 eb.onclick=async()=>{
+ if(editing&&dirty&&auto&&fh&&!conflict){clearTimeout(at);while(saving)await new Promise(r=>setTimeout(r,50));await save(true)} // Autosave is on: write the pending change now instead of asking
  if(editing&&dirty){ // leaving edit mode with unsaved changes: ask first
   const a=await ask3("You have unsaved changes.");
   if(a=="stay")return;

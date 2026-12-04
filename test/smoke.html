@@ -477,6 +477,15 @@ smoke("25 keys while the unsaved-changes dialog is open: Ctrl+Z ignored, Esc con
   ok(h.text.includes("Keys"), "Ctrl+S in the dialog did not save");
 });
 
+smoke("26 View with Autosave on and a change pending saves it without asking", async A => {
+  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A)); A.$("#as").click();
+  renameLane(A, 1, "Auto");
+  A.btn("View").click(); await until(() => A.btn("Edit"), 3000);
+  ok(!A.$("#ask3"), "asked although Autosave is on"); same(h.writes, 1, "writes"); ok(h.text.includes("Auto"), "change not saved");
+  A.$("#as").click(); // leave the stored choice off
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
