@@ -19,7 +19,7 @@ text{font:12px system-ui,sans-serif;fill:var(--ink)}.m{fill:var(--mute)}
 #pn .chk{flex-direction:row;align-items:center;gap:4px}
 button{font:12px system-ui,sans-serif;padding:4px 8px;cursor:pointer}
 /* toolbar buttons: one look; .seg joins neighbouring buttons into a single segmented control */
-:is(#tbar,#ask3) button{font:12px/1 system-ui,sans-serif;height:28px;padding:0 11px;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid rgba(31,35,40,.18);border-radius:7px;cursor:pointer;transition:background .12s,border-color .12s}
+:is(#tbar,#ask3) button{white-space:nowrap;font:12px/1 system-ui,sans-serif;height:28px;padding:0 11px;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid rgba(31,35,40,.18);border-radius:7px;cursor:pointer;transition:background .12s,border-color .12s}
 :is(#tbar,#ask3) button:hover:not(:disabled){background:#fff;border-color:rgba(31,35,40,.38)}
 :is(#tbar,#ask3) button:active:not(:disabled){background:#e9edf1}
 :is(#tbar,#ask3) button:disabled{color:#8c959f;background:rgba(255,255,255,.35);border-color:rgba(31,35,40,.1);cursor:default}
@@ -30,7 +30,7 @@ button{font:12px system-ui,sans-serif;padding:4px 8px;cursor:pointer}
 #tbar #mb{padding:0 8px;font-size:13px}
 #tbar button[data-ic]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 #tbar button[data-ic]::before{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
-#st{position:absolute;top:calc(100% + 8px);right:0;max-width:380px;padding:4px 10px;border-radius:10px;font:12px system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}#st:empty{display:none}#st.dirty{color:#d1242f}
+#st{position:absolute;top:calc(100% + 8px);right:24px;max-width:380px;padding:4px 10px;border-radius:10px;font:12px system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}#st:empty{display:none}#st.dirty{color:#d1242f}
 </style></head><body>
 <h1 id="h"></h1>
 <div id="cw"></div>
@@ -245,7 +245,7 @@ const pn=document.getElementById("pn");
 let fh=null,dirty=false;
 const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st"; // messages show as a small note under the toolbar, so they never change its width
 const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-const ta=document.createElement("div");ta.id="tbar";ta.style.cssText="position:fixed;top:12px;right:16px;z-index:10;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7);box-shadow:0 4px 18px rgba(31,35,40,.12),inset 0 1px 0 rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)";
+const ta=document.createElement("div");ta.id="tbar";ta.style.cssText="position:relative;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-24px -24px 12px;padding:8px 24px;background:#f6f8fa;border-bottom:1px solid #d0d7de";
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv">Save</button>`;
 const tyb=document.createElement("button");tyb.textContent="Types";tyb.title="Add, rename, recolour or remove item types";
 tyb.onclick=()=>{typesOpen=!typesOpen;sel=null;selL=null;render();panel()};
@@ -254,7 +254,7 @@ const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.tit
 const abl=document.createElement("label");abl.style.cssText="display:flex;align-items:center;gap:6px;font:12px system-ui,sans-serif";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
 // the menu button holds settings. It opens under the toolbar and closes on a click elsewhere or Escape
 const mb=document.createElement("button");mb.id="mb";mb.textContent="▾";mb.title="Save options";
-const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 14px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";mn.append(abl);
+const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 12px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";mn.append(abl);
 const mwrap=document.createElement("span");mwrap.className="seg"; // Save and the menu arrow form one split button (Save is added to it below)
 mb.onclick=()=>{mn.style.display=mn.style.display=="none"?"block":"none"};
 document.addEventListener("click",e=>{if(!mwrap.contains(e.target))mn.style.display="none"});
@@ -267,7 +267,8 @@ const ICONS={types:"M20 12l-8 8-9-9V3h8zM7.5 7.5h.01",undo:"M9 14L4 9l5-5M4 9h10
 document.head.append(Object.assign(document.createElement("style"),{textContent:Object.entries(ICONS).map(([k,d])=>`#tbar [data-ic=${k}]{--i:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")}`).join(" ")}));
 const ic=(b,k)=>{b.dataset.ic=k};
 mwrap.append(ta.querySelector("#sv"),mb,mn);
-ta.append(tyb,ur,sp,nb,ob,sp2,fnm,ub,ta.querySelector("#dc"),ta.querySelector("#cp"),mwrap,eb);document.body.append(ta); // order: chart tools | file tools | file name, (message note), Discard, Copy, Save+arrow menu, Edit/Done
+const grow=document.createElement("span");grow.style.flex="1";
+ta.append(fnm,ub,sp,tyb,ur,grow,nb,ob,sp2,ta.querySelector("#cp"),ta.querySelector("#dc"),mwrap,eb);document.body.prepend(ta); // bar: file name, (message note) | chart tools ... file tools | Copy, Discard, Save+arrow menu, Edit/View
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 ic(tyb,"types");ic(udb,"undo");ic(rdb,"redo");ic(nb,"new");ic(ob,"open");ic(dcb,"discard");ic(cpb,"copy");ic(eb,"edit");
 // the one Save button shows the save state: Save, Saving..., Saved. With Autosave on: Autosaving..., Autosaved. After a conflict: Retry save
@@ -305,7 +306,7 @@ eb.onclick=async()=>{
 };
 document.getElementById("dc").onclick=()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"";fnm.title=fh?"Open file: "+fh.name:"";fnm.style.display=fh?"":"none";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{fnm.textContent=fh?fh.name:"No file open";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
