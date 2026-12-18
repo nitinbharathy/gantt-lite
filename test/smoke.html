@@ -694,13 +694,13 @@ smoke("37 Preview shows a version read-only: the open plan and History stay as t
 smoke("38 History's top row shows the live plan and whether it is saved", async A => {
   const h = fakeFile("live.js", OTHER); stubPickers(A, h);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
-  await A.w.historyOpen(); ok(/Saved to live\.js/.test(A.$("#vers .vcur").textContent), "clean plan, no version yet: " + A.$("#vers .vcur").textContent);
+  await A.w.historyOpen(); ok(/Saved/.test(A.$("#vers .vcur").textContent) && /for live\.js/.test(A.$("#vh").textContent), "clean plan, no version yet: " + A.$("#vers .vcur").textContent);
   A.$("#vx").click(); renameLane(A, 1, "Edited");
   await A.w.historyOpen(); ok(/Unsaved changes · Autosave is off/.test(A.$("#vers .vcur").textContent), "dirty plan: " + A.$("#vers .vcur").textContent);
   ok(!rows(A).some(t => t.includes("Current")), "the live row must not count as a version");
   A.$("#vx").click(); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   await A.w.historyOpen();
-  const top = A.$("#vers .vcur"); ok(/Saved to live\.js/.test(top.textContent), "the top row is always there: " + top.textContent);
+  const top = A.$("#vers .vcur"); ok(/Saved/.test(top.textContent), "the top row is always there: " + top.textContent);
   same(top.dataset.why, "Saved", "the Saved version that matches the plan should be the top row");
   ok(!A.$$("#vers .vrow").some(x => x.dataset.why === "Saved"), "the Saved version is shown twice");
   A.$("#vx").click();
@@ -725,16 +725,18 @@ smoke("36 Name current version works with no versions yet, and names an unchange
 });
 
 smoke("39 Pin keeps a version in the file, and is off with no file open", async A => {
-  A.edit(); renameLane(A, 1, "P");
+  A.edit(); renameLane(A, 1, "P"); await until(() => saveBtnShown(A)); // the Opened version is taken on the first change
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
+  ok(A.$("#vers .vrow .vpin"), "no earlier row: " + A.$("#vers").textContent); ok(A.$("#vcpin"), "no top Pin");
   ok(A.$("#vers .vrow .vpin").disabled, "Pin should be off with no file open"); ok(A.$("#vcpin").disabled, "top row Pin should be off with no file open");
   A.$("#vers .vrow .vmore").click(); ok(A.$("#vers [role=menuitem][disabled]") && /Save version in file/.test(A.$("#vers [role=menuitem][disabled]").textContent), "menu Pin should be off with no file open"); A.$("#vers [role=menuitem]").dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
   ok(/ · |:\d\d/.test(A.$("#vers .vrow .vedit").nextSibling.textContent), "subtext should start with the date and time: " + A.$("#vers .vrow .vedit").nextSibling.textContent);
   A.$("#vx").click();
   const h = fakeFile("pin.js", OTHER); stubPickers(A, h);
   A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A)); // Save picks the file
-  renameLane(A, 1, "Q"); // the Saved version is now an earlier one
+  renameLane(A, 1, "Q"); await until(() => saveBtnShown(A)); // the Saved version is now an earlier one
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
+  ok(A.$("#vers .vrow .vpin"), "no earlier row after Save: " + A.$("#vers").textContent);
   const pb = A.$("#vers .vrow .vpin"); ok(!pb.disabled, "Pin should be on once a file is open");
   A.$("#vers .vrow .vmore").click(); const mi = [...A.$$("#vers [role=menuitem]")].find(x => /Save version in file/.test(x.textContent)); ok(mi && !mi.disabled, "menu Pin should be on once a file is open");
   mi.click(); await until(() => h.writes === 2);
