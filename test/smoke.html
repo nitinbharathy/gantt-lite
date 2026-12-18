@@ -515,7 +515,8 @@ smoke("27 History: versions are kept without asking, and Restore brings one back
   A.edit(); renameLane(A, 1, "Keys");                  // first change: the opened state is kept
   const first = await openRows(A); ok(first.some(t => t.includes("Opened")), "no 'Opened' version: " + first);
   same(A.js("lanes[1].n"), "Keys", "edit");
-  A.$$("#vers button").find(b => b.textContent === "Restore").click();  // the newest row is the opened state
+  A.$$("#vers button").find(b => b.textContent === "Preview").click();  // the newest row is the opened state
+  ok(A.$("#vprev svg"), "Preview did not draw the chart"); A.$("#pvr").click();
   await until(() => A.js("lanes[1].n") !== "Keys");
   ok(A.js("lanes[1].n") !== "Keys", "Restore did not bring the old lane name back");
   ok(saveBtnShown(A), "a restored version should be unsaved until Save");
@@ -566,10 +567,12 @@ smoke("29 a New plan keeps its history after its first Save creates the file", a
   ok(!/const planId/.test(h.text), "Save must not write a planId");
 });
 
-const nameNewest = async (A, name) => { // double-click the newest row and answer the prompt
-  A.w.prompt = () => name;
-  A.$("#vers .vrow").children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+const nameIn = (A, info, name) => { // double-click a row: its title turns into a text box. Type the name, press Enter
+  info.dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  const i = info.querySelector("input"); ok(i, "no text box appeared in the row");
+  i.value = name; i.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 };
+const nameNewest = async (A, name) => nameIn(A, A.$("#vers .vrow").children[1], name);
 smoke("30 naming a version writes it into the open file at once, without saving the unsaved edits", async A => {
   const h1 = fakeFile("named.js", OTHER); stubPickers(A, h1);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled); // wait for the file, not for "Saved"
@@ -593,7 +596,7 @@ smoke("30 naming a version writes it into the open file at once, without saving 
   const r = await openRows(A); ok(r.some(t => t.startsWith("Kickoff")), "the copy's History lacks the named version: " + r);
   // removing the name removes it from the file
   const row = A.$$("#vers .vrow").find(x => x.children[1].textContent.startsWith("Kickoff"));
-  A.w.prompt = () => ""; row.children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  nameIn(A, row.children[1], "");
   await until(() => h2.writes === 1);
   ok(!/const versions=/.test(h2.text), "name not removed from the file");
   same(parsed(A, h2.text).error, null, "file does not parse after removing the name");
@@ -607,11 +610,10 @@ smoke("31 two quick names both reach the file, and Ctrl+S during a name write is
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
   renameLane(A, 1, "One"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
   await openRows(A); slowWrites(h);
-  const names = ["First", "Second"]; A.w.prompt = () => names.shift();
-  const rs = A.$$("#vers .vrow"); ok(rs.length >= 2, "need two versions, got " + rs.length);
-  rs[0].children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+    const rs = A.$$("#vers .vrow"); ok(rs.length >= 2, "need two versions, got " + rs.length);
+  nameIn(A, rs[0].children[1], "First");
   await until(() => /Saving/.test(A.$("#sv").textContent)); // the first name is being written now
-  rs[1].children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  nameIn(A, rs[1].children[1], "Second");
   renameLane(A, 1, "Late"); A.key(A.d.body, "s", {ctrlKey: true});
   ok(/Saving/.test(A.$("#sv").textContent), "test setup: the first write already finished");
   await until(() => h.writes === 4 && isSaved(A), 5000);
@@ -667,16 +669,46 @@ smoke("35 a named version from a clock ahead does not stop this browser's versio
   A.$("#vx").click();
 });
 
+smoke("37 Preview shows a version read-only: the open plan and History stay as they are until Restore", async A => {
+  A.edit(); renameLane(A, 1, "Keys");
+  const before = (await openRows(A)).length, plan = A.js("serPlan()");
+  A.$$("#vers button").find(b => b.textContent === "Preview").click();
+  ok(A.$("#vprev svg"), "no preview chart");
+  ok(!A.$("#vprev").textContent.includes("Keys"), "the preview shows the current plan, not the version");
+  ok(/Your plan is unchanged/.test(A.$("#vprev").textContent), "no read-only note");
+  A.$("#pvb").click(); await until(() => !A.$("#vprev")); // the dialog is removed on its close event
+  ok(!A.$("#vprev"), "Back did not close the preview"); ok(A.$("#vers"), "History closed with the preview");
+  same(A.js("serPlan()"), plan, "Preview changed the open plan"); same(rows(A).length, before, "Preview or Back added a version");
+  A.$("#vx").click();
+});
+
+smoke("38 History's top row shows the live plan and whether it is saved", async A => {
+  const h = fakeFile("live.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  await A.w.historyOpen(); ok(/Saved to live\.js/.test(A.$("#vers .vcur").textContent), "clean plan, no version yet: " + A.$("#vers .vcur").textContent);
+  A.$("#vx").click(); renameLane(A, 1, "Edited");
+  await A.w.historyOpen(); ok(/Unsaved changes · Autosave is off/.test(A.$("#vers .vcur").textContent), "dirty plan: " + A.$("#vers .vcur").textContent);
+  ok(!rows(A).some(t => t.includes("Current")), "the live row must not count as a version");
+  A.$("#vx").click(); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  await A.w.historyOpen();
+  ok(!A.$("#vers .vcur"), "the plan matches the Saved version, so it should not get a separate top row");
+  const cr = A.$$("#vers .vrow").filter(x => /Current/.test(x.textContent)); same(cr.length, 1, "exactly one row is tagged Current");
+  ok(/Saved to live\.js/.test(cr[0].textContent), "saved plan: " + cr[0].textContent); ok(cr[0].textContent.includes("Saved"), "row: " + cr[0].textContent);
+  A.$("#vx").click();
+});
+
 smoke("36 Name current version works with no versions yet, and names an unchanged plan's existing version", async A => {
   const h = fakeFile("cur.js", OTHER); stubPickers(A, h);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
   await A.w.historyOpen(); ok(A.$("#vl").textContent.includes("No versions yet"), "test setup: expected an empty history");
-  A.w.prompt = () => "Baseline"; A.$("#vn").click();
+  A.$("#vn").click(); { const i = A.$("#vers .vcur input"); ok(i, "no text box in the Current row"); i.value = "Baseline"; i.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Enter", bubbles: true})); }
   await until(() => h.writes === 1);
   same(vnames(A, h.text), ["Baseline"], "name not in the file");
   await until(() => rows(A).length === 1); // the list is redrawn after the write
   let r = rows(A); same(r.length, 1, "one version expected: " + r); ok(r[0].includes("Snapshot"), "row: " + r);
-  A.w.prompt = () => "Again"; A.$("#vn").click(); await until(() => h.writes === 2);
+  ok(!A.$("#vers .vcur"), "after naming, the plan is the named version: no separate top row");
+  ok(/Current/.test(A.$("#vers .vrow").textContent), "the named row should be tagged Current");
+  nameIn(A, A.$("#vers .vrow").children[1], "Again"); await until(() => h.writes === 2);
   same(vnames(A, h.text), ["Again"], "naming the same plan twice should rename its one version");
   await until(() => /^Again/.test(rows(A)[0] || "") || A.$("#vers .vrow") && A.$("#vers .vrow").textContent.startsWith("Again"));
   same(rows(A).length, 1, "a second version was made for an unchanged plan");

@@ -502,52 +502,104 @@ async function restoreVersion(r){
  openSnapped=true;saved="";setDirty(true); // unsaved until Save (or Autosave), so the file is not overwritten behind your back
  st.textContent="Restored the version from "+vWhen(r.t);
 }
+// read-only look at a version, in its own dialog on top of History. The open plan is not touched. Restore is offered from here.
+function previewVersion(r,onRestore){
+ const q=parseRoadmap(r.text),bad=q.error||checkData(q.data);
+ if(bad){st.textContent="Preview failed: "+bad;st.className="";return}
+ const m=normalize(q.data).model,old=document.getElementById("vprev");if(old){old.close();old.remove()}
+ const d=document.createElement("dialog");d.id="vprev";
+ d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:0;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:96vw;max-width:1400px;height:92vh;max-height:92vh;overflow:hidden";
+ const sw=Object.values(m.kinds).map(v=>`<span><i class="sw" style="background:${v[1]}"></i>${esc(v[0])}</span>`).join("")+m.legend.map(t=>`<span>${esc(t)}</span>`).join("");
+ d.innerHTML=`<div style="display:flex;gap:10px;align-items:center;padding:10px 16px;background:#ddf4ff;border-bottom:1px solid #b6e3ff"><b style="flex:1">Previewing ${esc((r.name?r.name+" · ":"")+vWhen(r.t))} (read-only). Your plan is unchanged.</b><button id="pvr" style="background:#0969da;color:#fff;border-color:#0969da">Restore this version</button><button id="pvb">Back</button></div><div style="overflow:auto;height:calc(92vh - 52px);padding:12px 16px"><h1 style="font-size:20px;margin:0 0 8px">${esc(m.title)}</h1>${renderGantt(m,{editing:false,selected:null,selectedLane:null,showLulls:true,now:new Date()})}<div id="pvl" style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px">${sw}</div></div>`;
+ d.addEventListener("keydown",e=>e.stopPropagation());
+ d.addEventListener("close",()=>d.remove());
+ d.querySelector("#pvb").onclick=()=>d.close();
+ d.querySelector("#pvr").onclick=()=>{d.close();onRestore()};
+ document.body.append(d);d.showModal();
+}
 async function openHistory(){
  const old=document.getElementById("vers");if(old){old.close();old.remove()}
  const d=document.createElement("dialog");d.id="vers";
  d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:16px 18px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:520px;max-width:92vw";
- d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><span><button id="vn" title="Keep the plan as it is now, with a name, saved into the file">Name current version</button> <button id="vx">Close</button></span></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Double-click a version to name it. Named versions are saved into the file, so they go wherever the file goes. Other versions and pins are kept in this browser; click the pin to keep one for good. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore.</div>';
+ d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vc"></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">The Current tag marks your plan as it is now, and whether it is saved; if you have changes no version has yet, the plan gets its own row on top. Preview shows a version without changing your plan; Restore is offered there. Click Name, or double-click a version, to name it in place. Named versions are saved into the file, so they go wherever the file goes. Other versions and pins are kept in this browser; click the pin to keep one for good. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore.</div>';
  d.addEventListener("keydown",e=>e.stopPropagation()); // page shortcuts stay off while it is open
+ d.insertAdjacentHTML("afterbegin",'<style>#vers .vedit{cursor:text}#vers .vedit:hover{text-decoration:underline dotted;text-underline-offset:3px}#vers .vedit:hover::after{content:"\\270E";margin-left:6px;color:var(--mute);font-weight:400}</style>');
  d.addEventListener("click",e=>{if(e.target===d)d.close()});
  d.addEventListener("close",()=>d.remove());
  d.querySelector("#vx").onclick=()=>d.close();
- d.querySelector("#vn").onclick=async()=>{ // name the plan as it is now, even before any version exists
-  const n=prompt("Name the current plan. Named versions are saved into the file.","");if(n===null||!n.trim())return;
+const nameCurrent=async n=>{ // name the plan as it is now, even before any version exists
   let text;try{text=stripVers(stripPid(serPlan()))}catch(e){return}
   const key=vkey();let rec=null;
   await vjob(async()=>{try{
    const all=await vAll(key);if(all===null)return;
-   rec=all.find(x=>x.text===text);
+   rec=all.slice().reverse().find(x=>x.text===text);
    if(!rec){const own=all.filter(x=>x.why!=="Named"),last=own[own.length-1],nr=parseRoadmap(text),pr=last?parseRoadmap(last.text):null;
     rec={k:key,t:Date.now(),why:"Snapshot",text,sum:nr.error?"":sumDiff(pr&&!pr.error?pr.data:null,nr.data)};await vstore.put(rec)}
   }catch(e){}});
-  if(!rec){st.textContent="History is not available in this browser, so the name cannot be kept";st.className="";return}
-  const m=await setName(rec,n.trim());st.textContent=m;st.className="";draw()};
+  if(!rec){st.textContent="History is not available in this browser, so the name cannot be kept";st.className="";draw();return}
+  const m=await setName(rec,n);st.textContent=m;st.className="";draw()};
  document.body.append(d);d.showModal();
  const vl=d.querySelector("#vl"),mk=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b};
- const draw=async()=>{
+// the plan as it is now: where it stands, kept up to date while this window is open
+ const curStatus=()=>{
+  if(!fh)return isNew?"New plan, not saved to a file yet":"No file open: open or save one to keep your changes";
+  if(conflict)return "Autosave paused: the file changed on disk";
+  if(dirty)return auto?(saving?"Autosaving…":"Autosave on · unsaved changes, saving after your next pause"):"Unsaved changes · Autosave is off";
+  return (auto?"Autosave on · ":"")+"Saved to "+fh.name+(lastMod?" · "+vWhen(lastMod):"");
+ };
+ let liveEl=null;
+ const iv=setInterval(()=>{if(liveEl)liveEl.textContent=curStatus()},1000);d.addEventListener("close",()=>clearInterval(iv));
+ const vc=d.querySelector("#vc");
+ // the newest version that is exactly the plan as it is now. It carries the Current tag; with none, the plan gets its own row on top
+ const findCur=all=>{let t;try{t=stripVers(stripPid(serPlan()))}catch(e){return null}return all?all.slice().reverse().find(x=>x.text===t)||null:null};
+ const dl=(text,t)=>{const D=new Date(t),p2=n=>String(n).padStart(2,"0"),u=URL.createObjectURL(new Blob([text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+ // naming happens in place: the title turns into a text box. Enter or leaving it keeps the name, Escape cancels, an empty name removes it
+ const editName=(titleEl,initial,commit)=>{
+  if(titleEl.querySelector("input"))return;
+  const keep=Array.from(titleEl.childNodes),inp=document.createElement("input");
+  inp.type="text";inp.value=initial;inp.placeholder="Name this version";inp.style.cssText="width:100%;box-sizing:border-box;font:inherit;padding:2px 4px";
+  let done=false;
+  const end=save=>{if(done)return;done=true;const v=inp.value.trim();if(save&&v!==initial)commit(v);else titleEl.replaceChildren(...keep)};
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();end(true)}else if(e.key==="Escape"){e.preventDefault();end(false)}});
+  inp.addEventListener("blur",()=>end(true));
+  titleEl.replaceChildren(inp);inp.focus();inp.select();
+ };
+const draw=async()=>{
  await vq; // let pending writes finish so the list is complete
   const all=await vAll(vkey());
+  vc.textContent="";liveEl=null;
+  const cur=findCur(all);
+  if(!cur){ // changes no version has yet: the plan gets its own row on top
+   const row=document.createElement("div");row.className="vcur";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:2px solid #d0d7de;margin-bottom:2px";
+   const info=document.createElement("div");info.style.cssText="flex:1;min-width:0;margin-left:26px"; // lines up with the rows below, which start with the pin
+   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to name this version";a.textContent="Current version";a.onclick=()=>editName(a,"",nameCurrent);
+   const b=document.createElement("div");b.style.cssText="color:var(--mute)";b.textContent=curStatus();liveEl=b;info.append(a,b);
+   const nb2=mk("Name",()=>editName(a,"",nameCurrent));nb2.id="vn";nb2.title="Keep the plan as it is now, with a name, saved into the file";
+   row.append(info,nb2,mk("Download",()=>{let t;try{t=serPlan()}catch(e){return}dl(HDR+t,Date.now())}));
+   vc.append(row)}
   if(all===null){vl.textContent="History is not available in this browser.";return}
   if(!all.length){vl.textContent="No versions yet. One is kept when you first change something, and on every Save.";return}
   vl.textContent="";
   for(const r of all.slice().reverse()){
    const row=document.createElement("div");row.className="vrow";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eaeef2";
-   const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";info.title="Double-click to name this version";
-   const a=document.createElement("div");a.style.fontWeight="600";a.textContent=(r.name?r.name+" · ":"")+vWhen(r.t);
-   const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";b.textContent=r.why+(r.sum?" · "+r.sum:"");
+   const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
+   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to "+(r.name?"rename":"name")+" this version";a.textContent=(r.name?r.name+" · ":"")+vWhen(r.t);
+   if(r===cur){const tg=document.createElement("span");tg.textContent="Current";tg.style.cssText="margin-left:8px;padding:0 6px;border-radius:9px;background:#ddf4ff;color:#0969da;font-weight:500;font-size:11px";a.append(tg)}
+   const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+   if(r===cur){b.textContent=curStatus();liveEl=b}else b.textContent=r.why+(r.sum?" · "+r.sum:"");
    info.append(a,b);
-   const rename=async()=>{const n=prompt("Name this version. Named versions are saved into the file. Leave empty to remove the name.",r.name||"");if(n===null)return;
-    const m=await setName(r,n.trim());st.textContent=m;st.className="";draw()};
-   info.ondblclick=rename;
+   if(r===cur){const c=document.createElement("div");c.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";c.textContent=r.why+(r.sum?" · "+r.sum:"");info.append(c)}
+   const rename=()=>editName(a,r.name||"",async n=>{const m=await setName(r,n);st.textContent=m;st.className="";draw()});
+   info.ondblclick=rename;a.onclick=rename;
    const D=new Date(r.t),p2=n=>String(n).padStart(2,"0");
    const pb=document.createElement("button");pb.className="vpin";pb.title=r.pin?"Pinned: kept for good. Click to unpin":"Pin: keep this version for good";pb.setAttribute("aria-pressed",r.pin?"true":"false");
    pb.style.cssText="border:0;background:none;padding:2px;cursor:pointer;line-height:0;color:"+(r.pin?"#0969da":"#8c959f");
    pb.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="'+(r.pin?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>';
    pb.onclick=async()=>{await setPin(r);draw()};
-   row.append(pb,info,
-    mk("Restore",async()=>{d.close();await restoreVersion(r)}),
-    mk("Download",()=>{const u=URL.createObjectURL(new Blob([HDR+r.text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}));
+   const nm=mk(r.name?"Rename":"Name",rename);nm.className="vnm";
+   row.append(pb,info,nm,
+    mk("Preview",()=>previewVersion(r,async()=>{d.close();await restoreVersion(r)})),
+    mk("Download",()=>dl(HDR+r.text,r.t)));
    vl.append(row);
   }
  };
