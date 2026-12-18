@@ -513,14 +513,15 @@ async function openRows(A) { await A.w.historyOpen(); return rows(A); }
 
 smoke("27 History: versions are kept without asking, and Restore brings one back", async A => {
   A.edit(); renameLane(A, 1, "Keys");                  // first change: the opened state is kept
-  const first = await openRows(A); ok(first.some(t => t.includes("Opened")), "no 'Opened' version: " + first);
-  same(A.js("lanes[1].n"), "Keys", "edit");
-  A.$$("#vers button").find(b => b.textContent === "Preview").click();  // the newest row is the opened state
+  const first = await openRows(A); ok(first.some(t => t.includes("When you opened the file")), "no 'Opened' version: " + first);
+  same(A.js("lanes[1].n"), "Keys", "edit"); for (const s of A.d.querySelectorAll("#vers button svg")) ok(s.getBoundingClientRect().width <= 20, "History icon drawn too big: " + s.getBoundingClientRect().width);
+  A.$("#vers .vrow .vmore").click(); ok(A.$("#vers [role=menuitem]"), "the ⋯ menu did not open"); ok(A.$("#vers [role=menuitem] svg").getBoundingClientRect().width <= 20, "menu icon too big"); A.$("#vers [role=menuitem]").dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true})); ok(!A.$("#vers [role=menuitem]"), "Escape did not close the menu");
+  A.$("#vers .vpv").click();  // the Preview button on the newest row, which is the opened state
   ok(A.$("#vprev svg"), "Preview did not draw the chart"); A.$("#pvr").click();
   await until(() => A.js("lanes[1].n") !== "Keys");
   ok(A.js("lanes[1].n") !== "Keys", "Restore did not bring the old lane name back");
   ok(saveBtnShown(A), "a restored version should be unsaved until Save");
-  const r = await openRows(A); ok(r[0].includes("Before restore"), "newest row should be 'Before restore': " + r);
+  const r = await openRows(A); ok(r[0].includes("Before restoring"), "newest row should be 'Before restore': " + r);
   A.$("#vx").click();
 });
 
@@ -568,7 +569,7 @@ smoke("29 a New plan keeps its history after its first Save creates the file", a
 });
 
 const nameIn = (A, info, name) => { // double-click a row: its title turns into a text box. Type the name, press Enter
-  info.dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  info.querySelector(".vedit").click();
   const i = info.querySelector("input"); ok(i, "no text box appeared in the row");
   i.value = name; i.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 };
@@ -665,14 +666,14 @@ smoke("35 a named version from a clock ahead does not stop this browser's versio
   const h = fakeFile("ahead.js", ahead); stubPickers(A, h);
   { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
   renameLane(A, 1, "Later");
-  const r = await openRows(A); ok(r.some(t => t.includes("Opened")), "no 'Opened' version: " + r);
+  const r = await openRows(A); ok(r.some(t => t.includes("When you opened the file")), "no 'Opened' version: " + r);
   A.$("#vx").click();
 });
 
 smoke("37 Preview shows a version read-only: the open plan and History stay as they are until Restore", async A => {
   A.edit(); renameLane(A, 1, "Keys");
   const before = (await openRows(A)).length, plan = A.js("serPlan()");
-  A.$$("#vers button").find(b => b.textContent === "Preview").click();
+  A.$("#vers .vrow").click();
   ok(A.$("#vprev svg"), "no preview chart");
   ok(!A.$("#vprev").textContent.includes("Keys"), "the preview shows the current plan, not the version");
   ok(/Your plan is unchanged/.test(A.$("#vprev").textContent), "no read-only note");
@@ -701,11 +702,11 @@ smoke("36 Name current version works with no versions yet, and names an unchange
   const h = fakeFile("cur.js", OTHER); stubPickers(A, h);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
   await A.w.historyOpen(); ok(A.$("#vl").textContent.includes("No versions yet"), "test setup: expected an empty history");
-  A.$("#vn").click(); { const i = A.$("#vers .vcur input"); ok(i, "no text box in the Current row"); i.value = "Baseline"; i.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Enter", bubbles: true})); }
+  A.$("#vmore").click(); A.$("#vn").click(); { const i = A.$("#vers .vcur input"); ok(i, "no text box in the Current row"); i.value = "Baseline"; i.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Enter", bubbles: true})); }
   await until(() => h.writes === 1);
   same(vnames(A, h.text), ["Baseline"], "name not in the file");
   await until(() => rows(A).length === 1); // the list is redrawn after the write
-  let r = rows(A); same(r.length, 1, "one version expected: " + r); ok(r[0].includes("Snapshot"), "row: " + r);
+  let r = rows(A); same(r.length, 1, "one version expected: " + r); ok(r[0].includes("Your plan when named"), "row: " + r);
   ok(!A.$("#vers .vcur"), "after naming, the plan is the named version: no separate top row");
   ok(/Current/.test(A.$("#vers .vrow").textContent), "the named row should be tagged Current");
   nameIn(A, A.$("#vers .vrow").children[1], "Again"); await until(() => h.writes === 2);
