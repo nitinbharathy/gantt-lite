@@ -16,6 +16,7 @@ Spec for `roadmap.js`, the data file read by `gantt.html`. Written so a person o
 | Name | Type | Meaning |
 |---|---|---|
 | `editable` | `true` or `false` | `true` shows the Edit button. `false` makes the page read-only. |
+| `planId` | string | Optional. Written by the editor on the first Save, right after `editable`. It names the plan so the editor's version history follows the file. Leave it out when creating a file. Keep it unchanged when editing a file that has one. |
 | `title` | string | Page heading and browser tab title. |
 | `kinds` | object | Item type to `[legend label, colour]`. Example: `"dev":["Development","#6B7280"]`. |
 | `msColor` | string | Colour of milestone diamonds. |
@@ -27,7 +28,7 @@ Spec for `roadmap.js`, the data file read by `gantt.html`. Written so a person o
 | `lulls` | array | Each entry is `[startWeek, endWeek, label]`. Hatched band across all lanes. May be `[]`. |
 | `lanes` | array | The rows of the chart. See below. |
 
-Keep the declaration order as in the sample.
+Keep the declaration order as in the sample. `planId`, if present, comes right after `editable`.
 
 ### Lanes and items
 

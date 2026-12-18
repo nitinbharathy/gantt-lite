@@ -220,6 +220,41 @@ test("parser: ser() output parses back to the original data", async () => {
   eq(String(r.error), "null");
   eq(known(r.data), known(await loadSample()));
 });
+// version history: plan id and the pure helpers
+test("planId: written after const editable, read back, and absent when there is none", async () => {
+  const parse = await loadParser();
+  const none = (await legacyRun({clock: [2027, 11, 10], code: "window.__out=ser()"})).out;
+  eq(String(/planId/.test(none)), "false");
+  const out = (await legacyRun({clock: [2027, 11, 10], code: "curPid='pabc12';window.__out=ser()"})).out, r = parse(out);
+  eq(String(r.error), "null");
+  eq(r.data.planId, "pabc12");
+  eq(String(out.indexOf("const planId") > out.indexOf("const editable")), "true");
+  eq(String(r.warnings.length), "0");
+});
+test("history: sumDiff describes what changed", async () => {
+  const L = (n, ...t) => ({n, items: t.map(x => ({t: x, k: "dev", s: [0, 1], d: ""}))});
+  const base = {title: "T", kinds: {}, lanes: [L("A", "x", "y"), L("B", "z")]};
+  const run = async (a, b) => (await legacyRun({clock: [2027, 11, 10], code: `window.__out=sumDiff(${JSON.stringify(a)},${JSON.stringify(b)})`})).out;
+  eq(await run(null, base), "first version");
+  eq(await run(base, base), "no visible change");
+  eq(await run(base, {...base, lanes: [L("A", "x", "y", "new"), L("B", "z")]}), "1 item added");
+  eq(await run(base, {...base, lanes: [L("A", "x"), L("B")]}), "2 items removed");
+  const moved = JSON.parse(JSON.stringify(base)); moved.lanes[0].items[0].s = [3, 4];
+  eq(await run(base, moved), "1 item changed");
+  eq(await run(base, {...base, title: "T2"}), "settings changed");
+  eq(await run(base, {...base, lanes: [...base.lanes, L("C")]}), "1 lane added");
+});
+test("history: versionsToDrop thins old versions and keeps pinned ones", async () => {
+  const now = Date.UTC(2027, 5, 10, 12, 0), m = 6e4, h = 36e5, d = 864e5;
+  const recs = [
+    {id: 1, t: now - 5 * m}, {id: 2, t: now - 20 * m}, {id: 3, t: now - 50 * m},          // last hour: all kept
+    {id: 4, t: now - 3 * h - 10 * m}, {id: 5, t: now - 3 * h - 40 * m},                    // same hour: only the newest
+    {id: 6, t: now - 2 * d - h}, {id: 7, t: now - 2 * d - 2 * h},                          // same day: only the newest
+    {id: 8, t: now - 40 * d}, {id: 9, t: now - 40 * d, pin: true}, {id: 10, t: now - 41 * d, name: "Baseline"}, // too old, unless pinned or named
+  ];
+  const out = (await legacyRun({clock: [2027, 11, 10], code: `window.__out=JSON.stringify(versionsToDrop(${JSON.stringify(recs)},${now}).map(r=>r.id).sort((a,b)=>a-b))`})).out;
+  eq(out, "[5,7,8]");
+});
 test("parser: hostile input is not executed and gives an error", async () => {
   const parse = await loadParser();
   const bad = ['const title=fetch("x");', 'const title=(()=>{window.__pwned=1})();', 'const lanes=[]; window.__pwned=1;',

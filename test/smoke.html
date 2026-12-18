@@ -18,6 +18,11 @@ addEventListener("unhandledrejection", e => window.__errs.push("unhandledrejecti
 const ce = console.error; console.error = (...a) => { window.__errs.push("console.error: " + a.join(" ")); ce.apply(console, a); };
 Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: async t => { window.__clip.push(t); }}});
 window.confirm = () => true; window.alert = () => {};
+window.HISTORY_STORE = (() => { const recs = []; let n = 0; return { // in memory: headless virtual time does not wait for IndexedDB
+  all: async k => recs.filter(r => r.k === k).map(r => ({...r})),
+  put: async r => { if (!r.id) r.id = ++n; const i = recs.findIndex(x => x.id === r.id); if (i < 0) recs.push({...r}); else recs[i] = {...r}; },
+  del: async ids => { for (const i of ids) { const j = recs.findIndex(x => x.id === i); if (j >= 0) recs.splice(j, 1); } },
+  rekey: async (a, b) => { recs.forEach(r => { if (r.k === a) r.k = b; }); } }; })();
 try { localStorage.setItem("gantt-autosave", "0"); } catch (e) {}
 <\/script>`;
 
@@ -484,6 +489,36 @@ smoke("26 View with Autosave on and a change pending saves it without asking", a
   A.btn("View").click(); await until(() => A.btn("Edit"), 3000);
   ok(!A.$("#ask3"), "asked although Autosave is on"); same(h.writes, 1, "writes"); ok(h.text.includes("Auto"), "change not saved");
   A.$("#as").click(); // leave the stored choice off
+});
+
+const rows = (A) => A.$$("#vers .vrow").map(r => r.children[0].textContent);
+// History is written in the background, in a queue: opening the dialog waits for it, then the rows are final
+async function openRows(A) { await A.w.historyOpen(); return rows(A); }
+
+smoke("27 History: versions are kept without asking, and Restore brings one back", async A => {
+  A.edit(); renameLane(A, 1, "Keys");                  // first change: the opened state is kept
+  const first = await openRows(A); ok(first.some(t => t.includes("Opened")), "no 'Opened' version: " + first);
+  same(A.js("lanes[1].n"), "Keys", "edit");
+  A.$$("#vers button").find(b => b.textContent === "Restore").click();  // the newest row is the opened state
+  await until(() => A.js("lanes[1].n") !== "Keys");
+  ok(A.js("lanes[1].n") !== "Keys", "Restore did not bring the old lane name back");
+  ok(saveBtnShown(A), "a restored version should be unsaved until Save");
+  const r = await openRows(A); ok(r[0].includes("Before restore"), "newest row should be 'Before restore': " + r);
+  A.$("#vx").click();
+});
+
+smoke("28 first Save gives the plan an id, later Saves keep it and history follows it", async A => {
+  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  ok(!/const planId=/.test(h.text), "opening must not add an id");
+  renameLane(A, 1, "One"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  const id = (h.text.match(/^const planId="([^"]+)";$/m) || [])[1]; ok(id, "no planId written: " + h.text.slice(0, 200));
+  ok(h.text.indexOf("const planId") > h.text.indexOf("const editable"), "planId must follow const editable");
+  renameLane(A, 1, "Two"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
+  same((h.text.match(/^const planId="([^"]+)";$/m) || [])[1], id, "id changed on the second Save");
+  same(parsed(A, h.text).data.planId, id, "parser did not read the id");
+  const r = await openRows(A); ok(r.some(t => t.includes("Saved")), "no 'Saved' version: " + r);
+  A.$("#vx").click();
 });
 
 (async () => {

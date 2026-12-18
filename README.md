@@ -53,6 +53,15 @@ Chrome or Edge only (they need the File System Access API). Other browsers can s
 - **New** (edit mode) starts an empty plan: one lane, the current types, months and quarters kept. The first Save asks where to create the file and adds a short header comment pointing to `ROADMAP-FORMAT.md`.
 - **Autosave** (edit mode checkbox) saves 1.5 s after your last change to the file you opened or saved. It never asks for a file by itself. Your choice is remembered. Before each write it checks the file has not changed since the page last read or wrote it (for example someone or an LLM edited `roadmap.js`). If it has, nothing is written, Autosave turns off and the status reads "File changed on disk. Not saved. Reload (Discard) or Save to overwrite". **Save** then overwrites after a confirmation; **Discard** reloads.
 
+## Version history
+
+Edit mode has a **History** button. No one has to name or take versions: they are kept automatically, in this browser, as a list of timestamps with a summary of what changed (for example "Saved · 2 items added, 1 changed").
+
+- A version is taken on the first change after a file is opened, on every Save, on an Autosave (at most one every 10 minutes), and before Discard, Open, New and Restore. A version identical to the last one is skipped.
+- **Restore** brings a version back as unsaved changes. The state you had is kept as a "Before restore" version first, so Restore can be undone from History. **Download** saves a version as a `.js` file.
+- Double-click a version to name it, or press **Pin**. Named and pinned versions are never removed. The rest are thinned: all from the last hour, then the newest per hour for a day, then the newest per day for 30 days.
+- History is tied to the `planId` line the editor adds to `roadmap.js` on the first Save, so it follows the file if it is renamed. Before that it is tied to the file name. It lives in the browser, so clearing site data erases it; use Download to keep a copy.
+
 ## Notes
 
 - A page opened from `file://` can't know its own folder, so the Save picker may not start there. The browser remembers the last folder after the first use.
