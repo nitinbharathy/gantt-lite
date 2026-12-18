@@ -512,7 +512,7 @@ async function restoreVersion(r){
  st.textContent="Restored the version from "+vWhen(r.t);
 }
 const WHY={"Opened":"When you opened the file","Saved":"Saved","Autosaved":"Autosaved","Before open":"Before opening another file","Before new plan":"Before starting a new plan","Before restore":"Before restoring a version","Before discard":"Before discarding changes","Snapshot":"Your plan when named","Named":"From the file"},whyLabel=w=>WHY[w]||w;
-const ICO={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',pencil:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',restore:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.7 3M3 4v5h5"/>',back:'<path d="M15 18l-6-6 6-6"/>'};
+const ICO={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',pencil:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',restore:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.7 3M3 4v5h5"/>',back:'<path d="M15 18l-6-6 6-6"/>',pin:'<path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/>',unpin:'<path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3zM3 3l18 18"/>'};
 const ico=n=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;max-width:none;vertical-align:-2px;margin-right:5px">'+ICO[n]+'</svg>',ib=(b,n)=>{b.insertAdjacentHTML("afterbegin",ico(n));return b};
 function dlFile(text,t){const D=new Date(t),p2=n=>String(n).padStart(2,"0"),u=URL.createObjectURL(new Blob([text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 // read-only look at a version, in its own dialog on top of History. The open plan is not touched. Restore is offered from here.
@@ -572,13 +572,14 @@ const pinCurrent=async()=>{const o=await curRec();if(!o)return;if(!o.rec)return 
  const findCur=all=>{let t;try{t=stripVers(stripPid(serPlan()))}catch(e){return null}return all?all.slice().reverse().find(x=>x.text===t)||null:null};
  const dl=dlFile;
  // Pin keeps a version in the file. With no file open there is nowhere to keep it, so Pin is off (a pinned one can still be unpinned)
+ const pinItem=on=>[on?"Remove version from file":"Save version in file",on?"unpin":"pin",null,null,!on&&!fh?"Open or save a file first":""];
  const pinBtn=(on,what,f)=>{const pb=document.createElement("button");pb.className="vpin";const off=!on&&!fh;pb.disabled=off;
   pb.title=on?"Pinned: kept in the file. Click to remove it from the file":off?"Open or save a file to keep versions in it":"Pin: keep this version in the file";pb.setAttribute("aria-pressed",on?"true":"false");pb.setAttribute("aria-label","Pin "+what);
   pb.style.cssText="border:0;background:none;padding:2px;line-height:0;cursor:"+(off?"default;opacity:.4":"pointer")+";color:"+(on?"#0969da":"#8c959f");
   pb.innerHTML='<svg width="16" height="16" style="width:16px;height:16px;max-width:none" viewBox="0 0 24 24" fill="'+(on?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>';
   pb.onclick=f;return pb};
  // overflow menu: a "⋯" button that opens a small menu of [text,icon,action,id] items. Escape or a click elsewhere closes it
- const more=(label,items)=>{const b=document.createElement("button");b.textContent="⋯";b.className="vmore";b.setAttribute("aria-label",label);b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded","false");b.style.fontWeight="700";let m=null;const away=e=>{if(m&&!m.contains(e.target)&&e.target!==b)close()},close=back=>{if(!m)return;m.remove();m=null;b.setAttribute("aria-expanded","false");document.removeEventListener("mousedown",away,true);if(back)b.focus()};d.addEventListener("close",()=>close());b.onclick=e=>{e.stopPropagation();if(m){close();return}m=document.createElement("div");m.setAttribute("role","menu");const r=b.getBoundingClientRect();m.style.cssText="position:fixed;z-index:10;top:"+(r.bottom+2)+"px;right:"+(innerWidth-r.right)+"px;background:#fff;border:1px solid #d0d7de;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:4px;display:flex;flex-direction:column";for(const [t,n,f,id] of items){const i=mk(t,()=>{close();f()});i.setAttribute("role","menuitem");if(id)i.id=id;ib(i,n);i.className="vmi";i.style.cssText="border:0;background:none;text-align:left;padding:6px 10px;cursor:pointer;white-space:nowrap";m.append(i)}m.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();close(true)}else if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){ev.preventDefault();const bs=[...m.querySelectorAll("button")],k=bs.indexOf(document.activeElement)+(ev.key==="ArrowDown"?1:-1);bs[(k+bs.length)%bs.length].focus()}});d.append(m);b.setAttribute("aria-expanded","true");document.addEventListener("mousedown",away,true);m.querySelector("button").focus()};return b};
+ const more=(label,items)=>{const b=document.createElement("button");b.textContent="⋯";b.className="vmore";b.setAttribute("aria-label",label);b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded","false");b.style.fontWeight="700";let m=null;const away=e=>{if(m&&!m.contains(e.target)&&e.target!==b)close()},close=back=>{if(!m)return;m.remove();m=null;b.setAttribute("aria-expanded","false");document.removeEventListener("mousedown",away,true);if(back)b.focus()};d.addEventListener("close",()=>close());b.onclick=e=>{e.stopPropagation();if(m){close();return}m=document.createElement("div");m.setAttribute("role","menu");const r=b.getBoundingClientRect();m.style.cssText="position:fixed;z-index:10;top:"+(r.bottom+2)+"px;right:"+(innerWidth-r.right)+"px;background:#fff;border:1px solid #d0d7de;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:4px;display:flex;flex-direction:column";for(const [t,n,f,id,off] of items){const i=mk(t,()=>{close();f()});i.setAttribute("role","menuitem");if(id)i.id=id;ib(i,n);i.className="vmi";i.style.cssText="border:0;background:none;text-align:left;padding:6px 10px;white-space:nowrap;cursor:"+(off?"default;opacity:.4":"pointer");if(off){i.disabled=true;i.title=off}m.append(i)}m.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();close(true)}else if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){ev.preventDefault();const bs=[...m.querySelectorAll("button:not(:disabled)")],k=bs.indexOf(document.activeElement)+(ev.key==="ArrowDown"?1:-1);bs[(k+bs.length)%bs.length].focus()}});d.append(m);b.setAttribute("aria-expanded","true");document.addEventListener("mousedown",away,true);m.querySelector("button:not(:disabled)").focus()};return b};
  // naming happens in place: the title turns into a text box. Enter or leaving it keeps the name, Escape cancels, an empty name removes it
  const editName=(titleEl,initial,commit)=>{
   if(titleEl.querySelector("input"))return;
@@ -603,7 +604,7 @@ const draw=async(fid,sel)=>{
    const b=document.createElement("div");b.style.cssText="color:var(--mute)";b.textContent=curStatus();b.setAttribute("aria-live","polite");liveEl=b;info.append(a,b);
    const dn=mk("Download",()=>{let t;try{t=serPlan()}catch(e){return}dl(HDR+t,Date.now())});dn.setAttribute("aria-label","Download the current version");ib(dn,"download");
    if(all===null){const w=document.createElement("div");w.style.cssText="color:var(--mute)";w.textContent="Naming needs History, which is not available in this browser.";info.append(w);info.style.marginLeft="26px";row.append(info,dn)}
-   else{const pb=pinBtn(cur&&cur.pin,"the current version",pinCurrent);pb.id="vcpin";const mb=more("More actions for the current version",[[cn?"Rename":"Name","pencil",ren,"vn"],["Download","download",()=>dn.click(),"vdl"]]);mb.id="vmore";row.append(pb,info,mb)}
+   else{const pb=pinBtn(cur&&cur.pin,"the current version",pinCurrent);pb.id="vcpin";const pi=pinItem(cur&&cur.pin);pi[2]=()=>pb.click();pi[3]="vpn";const mb=more("More actions for the current version",[[cn?"Rename":"Name","pencil",ren,"vn"],pi,["Download","download",()=>dn.click(),"vdl"]]);mb.id="vmore";row.append(pb,info,mb)}
    if(cur)row.dataset.why=whyLabel(cur.why); // why it was kept: not shown, but tests read it
    vc.append(row)}
   if(all===null){vl.textContent="History is not available in this browser.";return}
@@ -613,19 +614,19 @@ const draw=async(fid,sel)=>{
   for(const r of past){
    const row=document.createElement("div");row.className="vrow";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eaeef2";
    const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
-   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to "+(r.name?"rename":"name")+" this version";a.textContent=(r.name?r.name+" · ":"")+vWhen(r.t);
+   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to "+(r.name?"rename":"name")+" this version";a.textContent=r.name||whyLabel(r.why);
    row.dataset.id=r.id??r.t;row.dataset.why=whyLabel(r.why);row.tabIndex=0;row.setAttribute("role","group");row.setAttribute("aria-label","Version "+(r.name?r.name+", ":"")+vWhen(r.t)+". Enter previews it.");row.style.cursor="pointer";row.title="Click to preview";
    const prev=()=>previewVersion(r,async()=>{d.close();await restoreVersion(r)});
    row.onclick=e=>{if(!e.target.closest("button,input,.vedit"))prev()};
    row.onkeydown=e=>{if(e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();prev()}};
    const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-   b.textContent=r.sum||whyLabel(r.why);
+   b.textContent=vWhen(r.t)+(r.sum||r.name?" · "+(r.sum||whyLabel(r.why)):"");
    info.append(a,b);
    const rename=()=>editName(a,r.name||"",async n=>{const m=await setName(r,n);st.textContent=m;st.className="";draw(r.id??r.t,".vedit")});
    a.onclick=rename;btnLike(a,(r.name?"Rename":"Name")+" version "+vWhen(r.t),rename);
    const D=new Date(r.t),p2=n=>String(n).padStart(2,"0");
    const pb=pinBtn(r.pin,"version "+vWhen(r.t),async()=>{const m=await setPin(r);if(m){st.textContent=m;st.className=""}draw(r.id??r.t,".vpin")});
-   const nm=more("More actions for version "+vWhen(r.t),[[r.name?"Rename":"Name","pencil",rename],["Download","download",()=>dl(HDR+r.text,r.t)]]);
+   const pi=pinItem(r.pin);pi[2]=()=>pb.click();const nm=more("More actions for version "+vWhen(r.t),[[r.name?"Rename":"Name","pencil",rename],pi,["Download","download",()=>dl(HDR+r.text,r.t)]]);
    const pv=mk("Preview",prev);pv.className="vpv";pv.setAttribute("aria-label","Preview version "+vWhen(r.t));ib(pv,"eye");
    row.append(pb,info,pv,nm);
    vl.append(row);

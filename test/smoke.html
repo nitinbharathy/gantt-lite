@@ -728,16 +728,20 @@ smoke("39 Pin keeps a version in the file, and is off with no file open", async 
   A.edit(); renameLane(A, 1, "P");
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
   ok(A.$("#vers .vrow .vpin").disabled, "Pin should be off with no file open"); ok(A.$("#vcpin").disabled, "top row Pin should be off with no file open");
+  A.$("#vers .vrow .vmore").click(); ok(A.$("#vers [role=menuitem][disabled]") && /Save version in file/.test(A.$("#vers [role=menuitem][disabled]").textContent), "menu Pin should be off with no file open"); A.$("#vers [role=menuitem]").dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  ok(/ · |:\d\d/.test(A.$("#vers .vrow .vedit").nextSibling.textContent), "subtext should start with the date and time: " + A.$("#vers .vrow .vedit").nextSibling.textContent);
   A.$("#vx").click();
   const h = fakeFile("pin.js", OTHER); stubPickers(A, h);
   A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A)); // Save picks the file
   renameLane(A, 1, "Q"); // the Saved version is now an earlier one
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
   const pb = A.$("#vers .vrow .vpin"); ok(!pb.disabled, "Pin should be on once a file is open");
-  pb.click(); await until(() => h.writes === 2);
+  A.$("#vers .vrow .vmore").click(); const mi = [...A.$$("#vers [role=menuitem]")].find(x => /Save version in file/.test(x.textContent)); ok(mi && !mi.disabled, "menu Pin should be on once a file is open");
+  mi.click(); await until(() => h.writes === 2);
   same(vnames(A, h.text), [""], "pinning should write an unnamed version into the file");
   await until(() => A.$("#vers .vrow .vpin[aria-pressed=true]"));
-  A.$("#vers .vrow .vpin[aria-pressed=true]").click(); await until(() => h.writes === 3);
+  A.$("#vers .vrow .vmore").click(); const un = [...A.$$("#vers [role=menuitem]")].find(x => /Remove version from file/.test(x.textContent)); ok(un, "menu should offer Remove version from file");
+  un.click(); await until(() => h.writes === 3);
   ok(!/const versions=/.test(h.text), "unpinning did not remove the version from the file");
   A.$("#vx").click();
 });
