@@ -506,11 +506,23 @@ async function openHistory(){
  const old=document.getElementById("vers");if(old){old.close();old.remove()}
  const d=document.createElement("dialog");d.id="vers";
  d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:16px 18px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:520px;max-width:92vw";
- d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Double-click a version to name it. Named versions are saved into the file, so they go wherever the file goes. Other versions and pins are kept in this browser; click the pin to keep one for good. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore.</div>';
+ d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><span><button id="vn" title="Keep the plan as it is now, with a name, saved into the file">Name current version</button> <button id="vx">Close</button></span></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Double-click a version to name it. Named versions are saved into the file, so they go wherever the file goes. Other versions and pins are kept in this browser; click the pin to keep one for good. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore.</div>';
  d.addEventListener("keydown",e=>e.stopPropagation()); // page shortcuts stay off while it is open
  d.addEventListener("click",e=>{if(e.target===d)d.close()});
  d.addEventListener("close",()=>d.remove());
  d.querySelector("#vx").onclick=()=>d.close();
+ d.querySelector("#vn").onclick=async()=>{ // name the plan as it is now, even before any version exists
+  const n=prompt("Name the current plan. Named versions are saved into the file.","");if(n===null||!n.trim())return;
+  let text;try{text=stripVers(stripPid(serPlan()))}catch(e){return}
+  const key=vkey();let rec=null;
+  await vjob(async()=>{try{
+   const all=await vAll(key);if(all===null)return;
+   rec=all.find(x=>x.text===text);
+   if(!rec){const own=all.filter(x=>x.why!=="Named"),last=own[own.length-1],nr=parseRoadmap(text),pr=last?parseRoadmap(last.text):null;
+    rec={k:key,t:Date.now(),why:"Snapshot",text,sum:nr.error?"":sumDiff(pr&&!pr.error?pr.data:null,nr.data)};await vstore.put(rec)}
+  }catch(e){}});
+  if(!rec){st.textContent="History is not available in this browser, so the name cannot be kept";st.className="";return}
+  const m=await setName(rec,n.trim());st.textContent=m;st.className="";draw()};
  document.body.append(d);d.showModal();
  const vl=d.querySelector("#vl"),mk=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b};
  const draw=async()=>{

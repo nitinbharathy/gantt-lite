@@ -667,6 +667,22 @@ smoke("35 a named version from a clock ahead does not stop this browser's versio
   A.$("#vx").click();
 });
 
+smoke("36 Name current version works with no versions yet, and names an unchanged plan's existing version", async A => {
+  const h = fakeFile("cur.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  await A.w.historyOpen(); ok(A.$("#vl").textContent.includes("No versions yet"), "test setup: expected an empty history");
+  A.w.prompt = () => "Baseline"; A.$("#vn").click();
+  await until(() => h.writes === 1);
+  same(vnames(A, h.text), ["Baseline"], "name not in the file");
+  await until(() => rows(A).length === 1); // the list is redrawn after the write
+  let r = rows(A); same(r.length, 1, "one version expected: " + r); ok(r[0].includes("Snapshot"), "row: " + r);
+  A.w.prompt = () => "Again"; A.$("#vn").click(); await until(() => h.writes === 2);
+  same(vnames(A, h.text), ["Again"], "naming the same plan twice should rename its one version");
+  await until(() => /^Again/.test(rows(A)[0] || "") || A.$("#vers .vrow") && A.$("#vers .vrow").textContent.startsWith("Again"));
+  same(rows(A).length, 1, "a second version was made for an unchanged plan");
+  A.$("#vx").click();
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
