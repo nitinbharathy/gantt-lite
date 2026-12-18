@@ -440,7 +440,7 @@ async function openHistory(){
  const old=document.getElementById("vers");if(old){old.close();old.remove()}
  const d=document.createElement("dialog");d.id="vers";
  d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:16px 18px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:520px;max-width:92vw";
- d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Kept in this browser. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore. Double-click one to name it. Named and pinned versions are never removed.</div>';
+ d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Kept in this browser. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore. Double-click one to name it. Click the pin to keep one for good. Named and pinned versions are never removed.</div>';
  d.addEventListener("keydown",e=>e.stopPropagation()); // page shortcuts stay off while it is open
  d.addEventListener("click",e=>{if(e.target===d)d.close()});
  d.addEventListener("close",()=>d.remove());
@@ -459,12 +459,16 @@ async function openHistory(){
    const a=document.createElement("div");a.style.fontWeight="600";a.textContent=(r.name?r.name+" · ":"")+vWhen(r.t);
    const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";b.textContent=r.why+(r.sum?" · "+r.sum:"");
    info.append(a,b);
-   info.ondblclick=async()=>{const n=prompt("Name this version (empty removes the name)",r.name||"");if(n===null)return;r.name=n.trim();await vstore.put(r);draw()};
+   const rename=async()=>{const n=prompt("Name this version. A named version is kept for good. Leave empty to remove the name.",r.name||"");if(n===null)return;r.name=n.trim();if(!r.name)r.pin=false;await vstore.put(r);draw()};
+   info.ondblclick=rename;
    const D=new Date(r.t),p2=n=>String(n).padStart(2,"0");
-   row.append(info,
+   const pb=document.createElement("button");pb.className="vpin";pb.title=r.pin?"Pinned: kept for good. Click to unpin":"Pin: keep this version for good";pb.setAttribute("aria-pressed",r.pin?"true":"false");
+   pb.style.cssText="border:0;background:none;padding:2px;cursor:pointer;line-height:0;color:"+(r.pin?"#0969da":"#8c959f");
+   pb.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="'+(r.pin?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>';
+   pb.onclick=async()=>{r.pin=!r.pin;await vstore.put(r);draw()};
+   row.append(pb,info,
     mk("Restore",async()=>{d.close();await restoreVersion(r)}),
-    mk("Download",()=>{const u=URL.createObjectURL(new Blob([HDR+r.text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}),
-    mk(r.pin?"Pinned":"Pin",async()=>{r.pin=!r.pin;await vstore.put(r);draw()}));
+    mk("Download",()=>{const u=URL.createObjectURL(new Blob([HDR+r.text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}));
    vl.append(row);
   }
  };
@@ -630,7 +634,7 @@ function titleEdit(){
  inp.onkeydown=e=>{e.stopPropagation();if(e.key=="Enter")fin(true);else if(e.key=="Escape")fin(false)};
  inp.onblur=()=>fin(true);
 }
-document.getElementById("h").addEventListener("click",()=>{if(editing)titleEdit()});
+document.getElementById("h").addEventListener("click",e=>{if(!editing)return;const h=e.currentTarget,rg=document.createRange();rg.selectNodeContents(h);const r=rg.getBoundingClientRect();if(h.textContent&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))return;titleEdit()}); // the h1 is full width: only the text itself opens the editor
 // click on empty chart area deselects
 cw.addEventListener("click",e=>{
  if(!editing||(!sel&&!selL)||dragging||e.target.closest("g[data-i],g.add,g.ln,g.addl"))return;

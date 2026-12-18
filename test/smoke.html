@@ -491,7 +491,7 @@ smoke("26 View with Autosave on and a change pending saves it without asking", a
   A.$("#as").click(); // leave the stored choice off
 });
 
-const rows = (A) => A.$$("#vers .vrow").map(r => r.children[0].textContent);
+const rows = (A) => A.$$("#vers .vrow").map(r => r.children[1].textContent);
 // History is written in the background, in a queue: opening the dialog waits for it, then the rows are final
 async function openRows(A) { await A.w.historyOpen(); return rows(A); }
 

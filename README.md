@@ -59,7 +59,7 @@ Edit mode has a **History** button. No one has to name or take versions: they ar
 
 - A version is taken on the first change after a file is opened, on every Save, on an Autosave (at most one every 10 minutes), and before Discard, Open, New and Restore. A version identical to the last one is skipped.
 - **Restore** brings a version back as unsaved changes. The state you had is kept as a "Before restore" version first, so Restore can be undone from History. **Download** saves a version as a `.js` file.
-- Double-click a version to name it, or press **Pin**. Named and pinned versions are never removed. The rest are thinned: all from the last hour, then the newest per hour for a day, then the newest per day for 30 days.
+- Click the pin icon to keep a version for good, or double-click it to name it. Named and pinned versions are never removed. The rest are thinned: all from the last hour, then the newest per hour for a day, then the newest per day for 30 days.
 - History is tied to the `planId` line the editor adds to `roadmap.js` on the first Save, so it follows the file if it is renamed. Before that it is tied to the file name. It lives in the browser, so clearing site data erases it; use Download to keep a copy.
 
 ## Notes
