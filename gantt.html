@@ -295,7 +295,9 @@ const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.tit
 const abl=document.createElement("label");abl.style.cssText="display:flex;align-items:center;gap:6px;font:12px system-ui,sans-serif";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
 // the menu button holds settings. It opens under the toolbar and closes on a click elsewhere or Escape
 const mb=document.createElement("button");mb.id="mb";mb.textContent="▾";mb.title="Save options";
-const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 12px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";mn.append(abl);
+const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 12px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";const abo=document.createElement("button");abo.id="ao";abo.textContent="Open a file to autosave";abo.title="Choose the file to write to. Autosave turns on once it is open";
+abo.onclick=()=>{mn.style.display="none";wantAuto=true;const rb=document.getElementById("rb");Promise.resolve((rb||ob).onclick()).finally(()=>{wantAuto=false})};
+mn.append(abl,abo);
 const mwrap=document.createElement("span");mwrap.className="seg"; // Save and the menu arrow form one split button (Save is added to it below)
 mb.onclick=()=>{mn.style.display=mn.style.display=="none"?"block":"none"};
 document.addEventListener("click",e=>{if(!mwrap.contains(e.target))mn.style.display="none"});
@@ -348,11 +350,11 @@ eb.onclick=async()=>{
 };
 document.getElementById("dc").onclick=async()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;await keepBefore("Before discard");location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";hb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.display=fh?"":"none";abo.style.display=fh||!window.showOpenFilePicker?"none":"";abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";hb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
-let isNew=false,saving=false,lastMod=null,auto=false,at=null,conflict=false,openText=null,openSnapped=true; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
+let isNew=false,saving=false,lastMod=null,auto=false,at=null,conflict=false,openText=null,openSnapped=true,wantAuto=false; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
 const CONFLICT="File changed on disk. Not saved. Reload (Discard) or Save to overwrite";
 const setDirty=d=>{dirty=d;if(d&&!openSnapped){openSnapped=true;snapshot("Opened",openText)}st.textContent=d&&conflict?CONFLICT:"";st.className=d?"dirty":"";upd();if(d)autoSched();else{clearTimeout(at);at=null}};
 function commit(){
@@ -509,6 +511,7 @@ async function loadHandle(h,ask){
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
  if(dirty)snapshot("Before open"); // keep the unsaved edits that are being replaced. The text is taken now, the write finishes on its own
  fh=h;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
+ if(wantAuto){wantAuto=false;auto=true;abx.checked=true;try{localStorage.setItem("gantt-autosave","1")}catch(e){}svUpd()} // opened from "Open a file to autosave"
  st.textContent=r.warnings.length?"Opened with "+r.warnings.length+" warning(s), see console":""; // opening needs no message: the file name is shown beside the status
  r.warnings.forEach(w=>console.warn(w));
  return true;
@@ -586,7 +589,7 @@ nb.onclick=async()=>{
  try{
   const h=await idbGet();if(!h||!window.showOpenFilePicker)return;
   if(await h.queryPermission({mode:"readwrite"})=="granted"){await loadHandle(h,false);return}
-  const b=document.createElement("button");b.textContent="Reopen "+h.name;ic(b,"reopen");b.title="The browser needs a click to allow access to the file again";
+  const b=document.createElement("button");b.id="rb";b.textContent="Reopen "+h.name;ic(b,"reopen");b.title="The browser needs a click to allow access to the file again";
   b.onclick=async()=>{try{if(await h.requestPermission({mode:"readwrite"})=="granted"){b.remove();await loadHandle(h,true)}}catch(err){st.textContent="Reopen failed: "+err.message}};
   ub.after(b);
  }catch(err){}

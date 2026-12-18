@@ -409,6 +409,17 @@ smoke("20 Autosave option can be turned on only once a file is open", async A =>
   ok(A.$("#as").disabled, "enabled after New");
 });
 
+smoke("20b With no file, the menu offers 'Open a file to autosave', which opens the picker and turns Autosave on", async A => {
+  stubPickers(A, fakeFile("x.js", OTHER), fakeFile("y.js", ""));
+  A.edit();
+  ok(A.$("#ao").style.display !== "none", "button hidden without a file");
+  ok(A.$("#as").parentNode.style.display === "none", "checkbox shown without a file");
+  A.$("#ao").click(); await until(() => A.$("#as").checked);
+  ok(A.$("#as").checked && !A.$("#as").disabled, "Autosave not on after opening");
+  ok(A.$("#ao").style.display === "none", "button still shown with a file open");
+  A.$("#as").click(); // leave the stored choice off
+});
+
 smoke("21 Autosave refuses to overwrite a file changed on disk", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
   A.w.AUTOSAVE_MS = 100;
