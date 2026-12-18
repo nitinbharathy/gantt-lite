@@ -572,7 +572,7 @@ const nameNewest = async (A, name) => { // double-click the newest row and answe
 };
 smoke("30 naming a version writes it into the open file at once, without saving the unsaved edits", async A => {
   const h1 = fakeFile("named.js", OTHER); stubPickers(A, h1);
-  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled); // wait for the file, not for "Saved"
   renameLane(A, 1, "Unsaved edit");
   await openRows(A); await nameNewest(A, "Kickoff");
   await until(() => h1.writes === 1);
@@ -597,6 +597,73 @@ smoke("30 naming a version writes it into the open file at once, without saving 
   await until(() => h2.writes === 1);
   ok(!/const versions=/.test(h2.text), "name not removed from the file");
   same(parsed(A, h2.text).error, null, "file does not parse after removing the name");
+  A.$("#vx").click();
+});
+
+const slowWrites = h => { const cw = h.createWritable; h.createWritable = async () => { const w = await cw(); const c = w.close; w.close = async () => { await sleep(300); await c(); }; return w; }; };
+const vnames = (A, text) => (parsed(A, text).data.versions || []).map(v => v.name).sort();
+smoke("31 two quick names both reach the file, and Ctrl+S during a name write is not dropped", async A => {
+  const h = fakeFile("quick.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  renameLane(A, 1, "One"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  await openRows(A); slowWrites(h);
+  const names = ["First", "Second"]; A.w.prompt = () => names.shift();
+  const rs = A.$$("#vers .vrow"); ok(rs.length >= 2, "need two versions, got " + rs.length);
+  rs[0].children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  await until(() => /Saving/.test(A.$("#sv").textContent)); // the first name is being written now
+  rs[1].children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  renameLane(A, 1, "Late"); A.key(A.d.body, "s", {ctrlKey: true});
+  ok(/Saving/.test(A.$("#sv").textContent), "test setup: the first write already finished");
+  await until(() => h.writes === 4 && isSaved(A), 5000);
+  same(vnames(A, h.text), ["First", "Second"], "names in file");
+  same(parsed(A, h.text).data.lanes[1].n, "Late", "Ctrl+S during a name write was dropped");
+  A.$("#vx").click();
+});
+
+smoke("32 naming refuses when the versions block is not last, and the file keeps its lanes", async A => {
+  const blk = 'const versions=[\n {t:1,name:"Old",text:"const editable=true;\\nconst lanes=[];\\n"}\n];\n';
+  const text = OTHER.replace("const lanes=[", blk + "const lanes=[");
+  ok(text !== OTHER, "test setup");
+  const h = fakeFile("order.js", text); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  renameLane(A, 1, "X");
+  await openRows(A); await nameNewest(A, "New"); await until(() => /Could not/.test(A.$("#st").textContent));
+  same(h.writes, 0, "file was written"); same(h.text, text, "file changed");
+  ok(/not at the end/.test(A.$("#st").textContent), "message: " + A.$("#st").textContent);
+  const r = rows(A); ok(!r.some(t => t.startsWith("New")), "History shows a name the file does not have: " + r);
+  A.$("#vx").click();
+});
+
+smoke("33 Save into an existing file keeps that file's named versions", async A => {
+  const plan = A.js("serPlan()");
+  const h = fakeFile("target.js", OTHER + "const versions=[\n {t:1700000000000,name:\"Release\",text:" + JSON.stringify(plan) + "}\n];\n");
+  stubPickers(A, h); // no file open: Save asks for an existing file
+  A.edit(); renameLane(A, 0, "Mine"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  same(A.calls.open, 1, "Save should have asked for a file");
+  same(vnames(A, h.text), ["Release"], "Save wiped the picked file's named versions");
+  same(parsed(A, h.text).data.lanes[0].n, "Mine", "plan");
+});
+
+smoke("34 removing a name when the file cannot be written keeps the name everywhere", async A => {
+  const h = fakeFile("keep.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  renameLane(A, 1, "K"); await openRows(A); await nameNewest(A, "Keep"); await until(() => h.writes === 1);
+  h.mod += 5000; const before = h.text; // someone else changed the file on disk
+  await A.w.historyOpen(); await nameNewest(A, ""); await until(() => /Could not remove/.test(A.$("#st").textContent));
+  same(h.text, before, "file changed");
+  const r = await openRows(A); ok(r.some(t => t.startsWith("Keep")), "History lost the name the file still has: " + r);
+  A.$("#vx").click();
+});
+
+smoke("35 a named version from a clock ahead does not stop this browser's versions", async A => {
+  const h0 = fakeFile("a.js", OTHER); stubPickers(A, h0);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  const plan = A.js("serPlan()");
+  const ahead = OTHER + "const versions=[\n {t:" + (Date.now() + 7.2e6) + ",name:\"Ahead\",text:" + JSON.stringify(plan) + "}\n];\n";
+  const h = fakeFile("ahead.js", ahead); stubPickers(A, h);
+  { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
+  renameLane(A, 1, "Later");
+  const r = await openRows(A); ok(r.some(t => t.includes("Opened")), "no 'Opened' version: " + r);
   A.$("#vx").click();
 });
 
