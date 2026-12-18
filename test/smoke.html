@@ -695,7 +695,7 @@ smoke("38 History's top row shows the live plan and whether it is saved", async 
   const h = fakeFile("live.js", OTHER); stubPickers(A, h);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
   await A.w.historyOpen(); ok(/Saved/.test(A.$("#vers .vcur").textContent) && /for live\.js/.test(A.$("#vh").textContent), "clean plan, no version yet: " + A.$("#vers .vcur").textContent);
-  A.$("#vx").click(); renameLane(A, 1, "Edited");
+  A.$("#vx").click(); renameLane(A, 1, "Edited"); await until(() => saveBtnShown(A));
   await A.w.historyOpen(); ok(/Unsaved changes · Autosave is off/.test(A.$("#vers .vcur").textContent), "dirty plan: " + A.$("#vers .vcur").textContent);
   ok(!rows(A).some(t => t.includes("Current")), "the live row must not count as a version");
   A.$("#vx").click(); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));

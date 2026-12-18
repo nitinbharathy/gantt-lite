@@ -557,14 +557,14 @@ const noHist=()=>{st.textContent="History is not available in this browser, so t
 const nameCurrent=async n=>{const o=await curRec();if(!o)return;if(!o.rec)return noHist();const m=await setName(o.rec,n);st.textContent=m;st.className="";draw()};
 const pinCurrent=async()=>{const o=await curRec();if(!o)return;if(!o.rec)return noHist();const m=await setPin(o.rec);if(m){st.textContent=m;st.className=""}draw()};
  document.body.append(d);d.showModal();
- d.querySelector("#vh").textContent=fh?"Version history for "+fh.name:"Version history";
+ d.querySelector("#vh").textContent=fh?"Version history for "+fh.name+(auto?" · Autosave on":""):"Version history";
  const vl=d.querySelector("#vl"),mk=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b},btnLike=(el,label,f)=>{el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label",label);el.addEventListener("keydown",e=>{if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();f()}})};
 // the plan as it is now: where it stands, kept up to date while this window is open
  const curStatus=()=>{
   if(!fh)return isNew?"New plan, not saved to a file yet":"No file open: open or save one to keep your changes";
   if(conflict)return "Autosave paused: the file changed on disk";
-  if(dirty)return auto?(saving?"Autosaving…":"Autosave on · unsaved changes, saving after your next pause"):"Unsaved changes · Autosave is off";
-  return (auto?"Autosave on · ":"")+"Saved"+(lastMod?" · "+vWhen(lastMod):"");
+  if(dirty)return auto?(saving?"Autosaving…":"Unsaved changes · saving after your next pause"):"Unsaved changes · Autosave is off";
+  return "Saved"+(lastMod?" · "+vWhen(lastMod):"");
  };
  let liveEl=null;
  const iv=setInterval(()=>{if(liveEl){const t=curStatus();if(liveEl.textContent!==t)liveEl.textContent=t}},1000);d.addEventListener("close",()=>clearInterval(iv));
