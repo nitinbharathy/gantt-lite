@@ -730,7 +730,7 @@ smoke("39 Pin keeps a version in the file, and is off with no file open", async 
   ok(A.$("#vers .vrow .vpin"), "no earlier row: " + A.$("#vers").textContent); ok(A.$("#vcpin"), "no top Pin");
   ok(A.$("#vers .vrow .vpin").disabled, "Pin should be off with no file open"); ok(A.$("#vcpin").disabled, "top row Pin should be off with no file open");
   A.$("#vers .vrow .vmore").click(); ok(A.$("#vers [role=menuitem][disabled]") && /Save version in file/.test(A.$("#vers [role=menuitem][disabled]").textContent), "menu Pin should be off with no file open"); A.$("#vers [role=menuitem]").dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
-  ok(/ · |:\d\d/.test(A.$("#vers .vrow .vedit").nextSibling.textContent), "subtext should start with the date and time: " + A.$("#vers .vrow .vedit").nextSibling.textContent);
+  ok(/\d\d:\d\d/.test(A.$("#vers .vrow .vedit").textContent), "an unnamed version's title should be its date and time: " + A.$("#vers .vrow .vedit").textContent);
   A.$("#vx").click();
   const h = fakeFile("pin.js", OTHER); stubPickers(A, h);
   A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A)); // Save picks the file

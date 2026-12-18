@@ -615,13 +615,13 @@ const draw=async(fid,sel)=>{
   for(const r of past){
    const row=document.createElement("div");row.className="vrow";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eaeef2";
    const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
-   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to "+(r.name?"rename":"name")+" this version";a.textContent=r.name||whyLabel(r.why);
-   row.dataset.id=r.id??r.t;row.dataset.why=whyLabel(r.why);row.tabIndex=0;row.setAttribute("role","group");row.setAttribute("aria-label","Version "+(r.name?r.name+", ":"")+vWhen(r.t)+". Enter previews it.");row.style.cursor="pointer";row.title="Click to preview";
+   const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";a.title="Click to "+(r.name?"rename":"name")+" this version";a.textContent=r.name||vWhen(r.t);
+   row.dataset.id=r.id??r.t;row.dataset.why=whyLabel(r.why);row.tabIndex=0;row.setAttribute("role","group");row.setAttribute("aria-label","Version "+(r.name?r.name+", ":"")+vWhen(r.t)+". Enter previews it.");row.style.cursor="pointer";row.title=whyLabel(r.why)+". Click to preview";
    const prev=()=>previewVersion(r,async()=>{d.close();await restoreVersion(r)});
    row.onclick=e=>{if(!e.target.closest("button,input,.vedit"))prev()};
    row.onkeydown=e=>{if(e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();prev()}};
    const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-   b.textContent=vWhen(r.t)+(r.sum||r.name?" · "+(r.sum||whyLabel(r.why)):"");
+   const desc=r.sum||whyLabel(r.why);b.textContent=r.name?vWhen(r.t)+" · "+desc:desc;
    info.append(a,b);
    const rename=()=>editName(a,r.name||"",async n=>{const m=await setName(r,n);st.textContent=m;st.className="";draw(r.id??r.t,".vedit")});
    a.onclick=rename;btnLike(a,(r.name?"Rename":"Name")+" version "+vWhen(r.t),rename);
