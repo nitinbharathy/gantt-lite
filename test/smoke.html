@@ -22,7 +22,11 @@ window.HISTORY_STORE = (() => { const recs = []; let n = 0; return { // in memor
   all: async k => recs.filter(r => r.k === k).map(r => ({...r})),
   put: async r => { if (!r.id) r.id = ++n; const i = recs.findIndex(x => x.id === r.id); if (i < 0) recs.push({...r}); else recs[i] = {...r}; },
   del: async ids => { for (const i of ids) { const j = recs.findIndex(x => x.id === i); if (j >= 0) recs.splice(j, 1); } },
-  rekey: async (a, b) => { recs.forEach(r => { if (r.k === a) r.k = b; }); } }; })();
+  }; })();
+window.FILE_KEYS = (() => { const reg = []; return { // in memory registry of files; fake handles answer isSameEntry
+  find: async h => { for (const r of reg) if (await r.handle.isSameEntry(h)) return r.key; return null; },
+  add: async (key, handle, name) => { reg.push({key, handle, name}); },
+  has: async key => reg.some(r => r.key === key) }; })();
 try { localStorage.setItem("gantt-autosave", "0"); } catch (e) {}
 <\/script>`;
 
@@ -292,6 +296,7 @@ function fakeFile(name, text) {
   const h = {name, kind: "file", text, mod: 1000, writes: 0,
     async getFile() { return new File([h.text], name, {lastModified: h.mod}); },
     async createWritable() { let buf = ""; return {async write(s) { buf += s; }, async close() { h.text = buf; h.mod += 1000; h.writes++; }}; },
+    async isSameEntry(o) { return o === h; },
     async queryPermission() { return "granted"; }, async requestPermission() { return "granted"; }};
   return h;
 }
@@ -518,18 +523,47 @@ smoke("27 History: versions are kept without asking, and Restore brings one back
   A.$("#vx").click();
 });
 
-smoke("28 first Save gives the plan an id, later Saves keep it and history follows it", async A => {
-  const h = fakeFile("other.js", OTHER); stubPickers(A, h);
-  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
-  ok(!/const planId=/.test(h.text), "opening must not add an id");
-  renameLane(A, 1, "One"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
-  const id = (h.text.match(/^const planId="([^"]+)";$/m) || [])[1]; ok(id, "no planId written: " + h.text.slice(0, 200));
-  ok(h.text.indexOf("const planId") > h.text.indexOf("const editable"), "planId must follow const editable");
-  renameLane(A, 1, "Two"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
-  same((h.text.match(/^const planId="([^"]+)";$/m) || [])[1], id, "id changed on the second Save");
-  same(parsed(A, h.text).data.planId, id, "parser did not read the id");
-  const r = await openRows(A); ok(r.some(t => t.includes("Saved")), "no 'Saved' version: " + r);
-  A.$("#vx").click();
+const savedRows = r => r.filter(t => t.includes("Saved")).length;
+smoke("28 two different files with the same name have separate histories, and a file gets its history back when reopened", async A => {
+  const h1 = fakeFile("same.js", OTHER), h2 = fakeFile("same.js", OTHER);
+  A.edit(); stubPickers(A, h1);
+  A.$("#op").click(); await until(() => isSaved(A));
+  renameLane(A, 1, "One"); A.$("#sv").click(); await until(() => h1.writes === 1 && isSaved(A));
+  ok(!/const planId/.test(h1.text), "Save must not write a planId");
+  let r = await openRows(A); same(savedRows(r), 1, "first file should have one Saved version: " + r); A.$("#vx").click();
+  stubPickers(A, h2);
+  { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
+  r = await openRows(A); same(savedRows(r), 0, "the other file with the same name shows the first one's history: " + r); A.$("#vx").click();
+  stubPickers(A, h1);
+  { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
+  r = await openRows(A); same(savedRows(r), 1, "reopening the first file lost its history: " + r); A.$("#vx").click();
+});
+
+smoke("28b a copy of a file with a legacy planId gets its own history; the original keeps the id's history", async A => {
+  const withId = OTHER.replace(/(const editable[^\n]*\n)/, '$1const planId="pLegacy1";\n');
+  if (withId === OTHER) throw new Error("test setup: no const editable line in OTHER");
+  const h1 = fakeFile("orig.js", withId), h2 = fakeFile("copy.js", withId);
+  A.edit(); stubPickers(A, h1);
+  A.$("#op").click(); await until(() => A.w.historyKey() === "pLegacy1");
+  same(A.w.historyKey(), "pLegacy1", "original should use its legacy planId as the key");
+  stubPickers(A, h2);
+  A.$("#op").click(); await until(() => A.w.historyKey() !== "pLegacy1");
+  ok(A.w.historyKey() !== "pLegacy1", "the copy shares the original's history");
+  stubPickers(A, h1);
+  A.$("#op").click(); await until(() => A.w.historyKey() === "pLegacy1");
+  same(A.w.historyKey(), "pLegacy1", "reopening the original lost its legacy history");
+});
+
+smoke("29 a New plan keeps its history after its first Save creates the file", async A => {
+  const h = fakeFile("new.js", ""); stubPickers(A, null, h);
+  A.edit(); A.$("#nw").click();
+  const k = A.w.historyKey();
+  ok(/^f/.test(k), "no fresh key for a new plan: " + k);
+  renameLane(A, 0, "First"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  same(A.w.historyKey(), k, "key changed on first Save");
+  renameLane(A, 0, "Second"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
+  const r = await openRows(A); same(savedRows(r), 2, "history did not continue after the file was created: " + r); A.$("#vx").click();
+  ok(!/const planId/.test(h.text), "Save must not write a planId");
 });
 
 (async () => {

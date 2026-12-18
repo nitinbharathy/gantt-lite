@@ -221,7 +221,7 @@ test("parser: ser() output parses back to the original data", async () => {
   eq(known(r.data), known(await loadSample()));
 });
 // version history: plan id and the pure helpers
-test("planId: written after const editable, read back, and absent when there is none", async () => {
+test("planId: never added, kept when the file had one, read back with no warnings", async () => {
   const parse = await loadParser();
   const none = (await legacyRun({clock: [2027, 11, 10], code: "window.__out=ser()"})).out;
   eq(String(/planId/.test(none)), "false");

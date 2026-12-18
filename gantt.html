@@ -240,9 +240,8 @@ const ser=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,l
  +lanes.map(l=>` {n:${J(l.n)},${l.info?`info:${J(l.info)},`:""}items:[\n`+l.items.map(i=>"  "+itemStr(i)).join(",\n")+"]}").join(",\n")+"\n];\n"};
 
 /* ---------- version history helpers (top level so the tests can call them) ---------- */
-let curPid=typeof planId=="string"?planId:null; // optional const planId in roadmap.js. It names this plan's history, so the history follows a renamed file
-const newPid=()=>"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const stripPid=t=>t.replace(/^const planId=.*\n/m,""); // versions are stored without the id, so the same plan before and after it got an id counts as one version
+let curPid=typeof planId=="string"?planId:null; // legacy: a const planId already in the file is kept as it is on Save, never added. It only links old history to the file
+const stripPid=t=>t.replace(/^const planId=.*\n/m,""); // versions are stored without the legacy id
 // one line on what changed from plan a (parsed data, or null) to plan b
 function sumDiff(a,b){
  if(!a)return "first version";
@@ -396,23 +395,35 @@ document.getElementById("cp").onclick=async()=>{await navigator.clipboard.writeT
 const PICK_TYPES=[{description:"roadmap.js",accept:{"text/javascript":[".js"]}}];
 // the handle is kept in IndexedDB so the next page load can reopen the same file. Any failure (no IndexedDB on file://, handle not cloneable) is silent: no persistence.
 const idbRun=async(f,store="h")=>{let db;try{
- db=await new Promise((res,rej)=>{const r=indexedDB.open("gantt-lite",2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("h"))d.createObjectStore("h");if(!d.objectStoreNames.contains("v"))d.createObjectStore("v",{keyPath:"id",autoIncrement:true}).createIndex("k","k")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("blocked"))});
+ db=await new Promise((res,rej)=>{const r=indexedDB.open("gantt-lite",3);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("f"))d.createObjectStore("f",{keyPath:"key"});if(!d.objectStoreNames.contains("h"))d.createObjectStore("h");if(!d.objectStoreNames.contains("v"))d.createObjectStore("v",{keyPath:"id",autoIncrement:true}).createIndex("k","k")};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("blocked"))});
  return await new Promise((res,rej)=>{const t=db.transaction(store,"readwrite"),q=f(t.objectStore(store));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)});
 }catch(e){return null}finally{if(db)db.close()}};
 const idbPut=h=>idbRun(s=>h?s.put(h,"file"):s.delete("file"));
 const idbGet=()=>idbRun(s=>s.get("file"));
-// ---- version history: IndexedDB store "v", one record per version {id,k,t,why,text,sum,pin,name}. k = the plan id, or "n:<file name>" until the plan has one.
+// ---- version history: IndexedDB store "v", one record per version {id,k,t,why,text,sum,pin,name}. k = curKey, the key of the file itself (see fileKey), so copies and same-named files have separate histories.
 // Taken with no prompts: the first change after opening, every Save, an Autosave at most every 10 minutes, and before Discard, Open, New and Restore.
-const vkey=()=>curPid||"n:"+(fh?fh.name:"roadmap.js");
+const newKey=()=>"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let curKey="b:"+location.pathname; // the roadmap.js next to the page when no file is open
+// store "f": {key,handle,name}. A file is found again by FileSystemHandle.isSameEntry, so its key does not depend on its name or on anything written into it.
+const fileKeys=window.FILE_KEYS||{ // the tests pass an in-memory registry instead
+ async find(h){const rs=await idbRun(s=>s.getAll(),"f");for(const r of rs||[]){let same=false;try{same=await r.handle.isSameEntry(h)}catch(e){}if(same){if(r.name!==h.name)await idbRun(s=>s.put({key:r.key,handle:r.handle,name:h.name}),"f");return r.key}}return null},
+ add:(key,h,name)=>idbRun(s=>s.put({key,handle:h,name}),"f"),
+ has:async key=>!!(await idbRun(s=>s.get(key),"f"))};
+// the key for an opened file: its registered key, else the legacy planId (keeps old history linked), else a new one
+async function fileKey(h,pid){
+ let k=null;try{k=await fileKeys.find(h)}catch(e){}
+ if(!k){let taken=false;if(pid)try{taken=await fileKeys.has(pid)}catch(e){} // the legacy id already belongs to another file: this is a copy, so it gets its own history
+  k=pid&&!taken?pid:newKey();try{await fileKeys.add(k,h,h.name)}catch(e){}}
+ return k;
+}
+const vkey=()=>curKey;
 const vstore=window.HISTORY_STORE||{ // IndexedDB. The tests pass an in-memory store instead, because headless virtual time does not wait for IndexedDB
  all:k=>idbRun(s=>s.index("k").getAll(k),"v"),
  put:r=>idbRun(s=>s.put(r),"v"),
- del:ids=>idbRun(s=>{ids.forEach(i=>s.delete(i))},"v"),
- rekey:(a,b)=>idbRun(s=>{const q=s.index("k").getAll(a);q.onsuccess=()=>q.result.forEach(r=>{r.k=b;s.put(r)});return q},"v")};
+ del:ids=>idbRun(s=>{ids.forEach(i=>s.delete(i))},"v")};
 const vAll=async k=>{const r=await vstore.all(k);return r?r.sort((a,b)=>a.t-b.t):r}; // null = no storage here
 let vq=Promise.resolve();const vjob=f=>vq=vq.then(f,f); // history writes run one after another, so two quick snapshots cannot race
-window.historyIdle=()=>vq;window.historyOpen=()=>openHistory(); // hooks for the tests: wait for pending writes, open the dialog and wait until it is drawn
-const vRekey=(from,to)=>vjob(()=>vstore.rekey(from,to));
+window.historyIdle=()=>vq;window.historyKey=()=>curKey;window.historyOpen=()=>openHistory(); // hooks for the tests: wait for pending writes, read the current key, open the dialog and wait until it is drawn
 function snapshot(why,text,auto,key){ // the plan text and key are taken now; the write happens in the queue
  try{text=stripPid(text===undefined?ser():text)}catch(e){return Promise.resolve()}
  key=key||vkey();
@@ -508,9 +519,10 @@ function applyData(d){
 async function loadHandle(h,ask){
  const f=await h.getFile(),text=await f.text(),r=parseRoadmap(text),bad=r.error?r.error:checkData(r.data);
  if(bad){st.textContent="Open failed: "+bad;st.className="";return false}
+ const key=await fileKey(h,typeof r.data.planId=="string"?r.data.planId:null); // before anything changes, so a snapshot never lands under the wrong key
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
  if(dirty)snapshot("Before open"); // keep the unsaved edits that are being replaced. The text is taken now, the write finishes on its own
- fh=h;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
+ fh=h;curKey=key;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
  if(wantAuto){wantAuto=false;auto=true;abx.checked=true;try{localStorage.setItem("gantt-autosave","1")}catch(e){}svUpd()} // opened from "Open a file to autosave"
  st.textContent=r.warnings.length?"Opened with "+r.warnings.length+" warning(s), see console":""; // opening needs no message: the file name is shown beside the status
  r.warnings.forEach(w=>console.warn(w));
@@ -528,7 +540,7 @@ const HDR="// Roadmap data. Format and rules: see ROADMAP-FORMAT.md\n"; // comme
 // write the plan to fh (asking for a file first if there is none). The comment header above "const editable=" is kept as it is in the file.
 async function save(isAuto){
  if(saving||(isAuto&&!fh))return;saving=true;svUpd();
- let picked=false,newId=false;
+ let picked=false,oldKey=curKey;
  try{
   let fresh=false;
   if(!fh){
@@ -540,6 +552,7 @@ async function save(isAuto){
     [fh]=await showOpenFilePicker({id:"irm-roadmap",types:PICK_TYPES});
    }
    picked=true;
+   if(!fresh)curKey=await fileKey(fh,curPid); // an existing file picked by Save: its own history
   }
   let head=HDR;
   if(!fresh){
@@ -549,18 +562,18 @@ async function save(isAuto){
     if(!confirm("The file changed on disk since it was opened here. Overwrite it with this page's version?"))return;
    }
    const old=await f.text(),k=old.indexOf("const editable=");
-   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;upd();return}
+   if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;curKey=oldKey;upd();return}
    head=old.slice(0,k);
   }
-  if(!curPid){curPid=newPid();newId=true} // first save of a plan without an id: it gets one, written with the data
   commit();const s0=snap0(),text=head+ser(); // commit first so a pending typing step is not lost by marking this state as saved
   const w=await fh.createWritable();await w.write(text);await w.close();
   const f2=await fh.getFile();
   if(await f2.text()!==text)throw new Error("the file does not hold what was written");
   lastMod=f2.lastModified;conflict=false;isNew=false;saved=s0;setDirty(s0!==snap0()); // edits made while writing stay unsaved
   if(picked)idbPut(fh);
-  {const body=text.slice(head.length),pid=curPid,nm=fh.name;(async()=>{if(newId)await vRekey("n:"+nm,pid);await snapshot(isAuto?"Autosaved":"Saved",body,isAuto,pid)})()}
- }catch(err){if(newId)curPid=null;if(picked&&fh){fh=null;upd()}if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
+  if(fresh)fileKeys.add(curKey,fh,fh.name); // the new file takes the history the plan already has
+  snapshot(isAuto?"Autosaved":"Saved",text.slice(head.length),isAuto,curKey);
+ }catch(err){if(picked&&fh){fh=null;curKey=oldKey;upd()}if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
  finally{saving=false;svUpd()}
 }
 document.getElementById("sv").onclick=()=>save(false);
@@ -581,7 +594,7 @@ nb.onclick=async()=>{
  if(dirty)snapshot("Before new plan");
  const cp=v=>JSON.parse(JSON.stringify(v));
  applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
- fh=null;lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
+ fh=null;curKey=newKey();lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
  openSnapped=true;saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
 };
 // on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
