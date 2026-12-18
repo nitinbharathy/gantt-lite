@@ -308,7 +308,11 @@ function stubPickers(A, openH, saveH) { // counts calls; returns the given fake 
 const renameLane = (A, li, name) => {
   A.$$("g.ln")[li].dispatchEvent(new A.w.MouseEvent("click", {bubbles: true}));
   A.input(A.$("#p_ln"), name);
+  // clicking a lane label also opens the inline name editor. Typing in the panel does not move focus away from it, so it would put its old text back when it loses focus later. Cancel it
+  const ie = A.d.activeElement; if (ie && ie.tagName === "INPUT" && ie.id !== "p_ln") ie.dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
 };
+// right after a file opens or saves the chart is redrawn, which can swallow a click made in that instant. Try again until the name has taken
+const renameLaneSure = async (A, li, name) => { for (let k = 0; k < 5; k++) { renameLane(A, li, name); await until(() => A.js("lanes[" + li + "].n") === name, 400); if (A.js("lanes[" + li + "].n") === name) return; } throw new Error("the lane rename did not take: " + name); };
 const parsed = (A, text) => { A.w.__t = text; return A.js("parseRoadmap(__t)"); };
 const live = (A) => A.js("({title:model.title,kinds,lanes})");
 const saveBtnShown = (A) => !A.$("#sv").disabled; // Save is enabled only while there is something to save
@@ -580,7 +584,7 @@ const nameNewest = async (A, name) => nameIn(A, info(vEls(A)[0]), name);
 smoke("30 naming a version writes it into the open file at once, without saving the unsaved edits", async A => {
   const h1 = fakeFile("named.js", OTHER); stubPickers(A, h1);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled); // wait for the file, not for "Saved"
-  renameLane(A, 1, "Unsaved edit");
+  await renameLaneSure(A, 1, "Unsaved edit");
   await openRows(A); await nameNewest(A, "Kickoff");
   await until(() => h1.writes === 1);
   same(h1.writes, 1, "name was not written into the file");
@@ -695,7 +699,7 @@ smoke("38 History's top row shows the live plan and whether it is saved", async 
   const h = fakeFile("live.js", OTHER); stubPickers(A, h);
   A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
   await A.w.historyOpen(); ok(/Saved/.test(A.$("#vers .vcur").textContent) && /for live\.js/.test(A.$("#vh").textContent), "clean plan, no version yet: " + A.$("#vers .vcur").textContent);
-  A.$("#vx").click(); renameLane(A, 1, "Edited"); await until(() => saveBtnShown(A));
+  A.$("#vx").click(); await renameLaneSure(A, 1, "Edited"); await until(() => saveBtnShown(A));
   await A.w.historyOpen(); ok(/Unsaved changes · Autosave is off/.test(A.$("#vers .vcur").textContent), "dirty plan: " + A.$("#vers .vcur").textContent);
   ok(!rows(A).some(t => t.includes("Current")), "the live row must not count as a version");
   A.$("#vx").click(); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
@@ -725,7 +729,7 @@ smoke("36 Name current version works with no versions yet, and names an unchange
 });
 
 smoke("39 Pin keeps a version in the file, and is off with no file open", async A => {
-  A.edit(); renameLane(A, 1, "P"); await until(() => saveBtnShown(A)); // the Opened version is taken on the first change
+  A.edit(); await renameLaneSure(A, 1, "P"); await until(() => saveBtnShown(A)); // the Opened version is taken on the first change
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
   ok(A.$("#vers .vrow .vpin"), "no earlier row: " + A.$("#vers").textContent); ok(A.$("#vcpin"), "no top Pin");
   ok(A.$("#vers .vrow .vpin").disabled, "Pin should be off with no file open"); ok(A.$("#vcpin").disabled, "top row Pin should be off with no file open");
@@ -734,7 +738,7 @@ smoke("39 Pin keeps a version in the file, and is off with no file open", async 
   A.$("#vx").click();
   const h = fakeFile("pin.js", OTHER); stubPickers(A, h);
   A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A)); // Save picks the file
-  renameLane(A, 1, "Q"); await until(() => saveBtnShown(A)); // the Saved version is now an earlier one
+  await renameLaneSure(A, 1, "Q"); await until(() => saveBtnShown(A)); // the Saved version is now an earlier one
   await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
   ok(A.$("#vers .vrow .vpin"), "no earlier row after Save: " + A.$("#vers").textContent);
   const pb = A.$("#vers .vrow .vpin"); ok(!pb.disabled, "Pin should be on once a file is open");
