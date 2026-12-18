@@ -585,7 +585,7 @@ const draw=async(fid,sel)=>{
    const b=document.createElement("div");b.style.cssText="color:var(--mute)";b.textContent=curStatus();b.setAttribute("aria-live","polite");liveEl=b;info.append(a,b);
    const dn=mk("Download",()=>{let t;try{t=serPlan()}catch(e){return}dl(HDR+t,Date.now())});dn.setAttribute("aria-label","Download your plan as it is now");ib(dn,"download");
    if(all===null){const w=document.createElement("div");w.style.cssText="color:var(--mute)";w.textContent="Naming needs History, which is not available in this browser.";info.append(w);row.append(info,dn)}
-   else{const mb=more("More actions for your plan now",[["Name","pencil",()=>editName(a,"",nameCurrent),"vn"]]);mb.id="vmore";row.append(info,mb,dn)}
+   else{const mb=more("More actions for your plan now",[["Name","pencil",()=>editName(a,"",nameCurrent),"vn"],["Download","download",()=>dn.click(),"vdl"]]);mb.id="vmore";row.append(info,mb)}
    vc.append(row)}
   if(all===null){vl.textContent="History is not available in this browser.";return}
   if(!all.length){vl.textContent="No versions yet. One is kept when you first change a file, on every Save, and before Discard, Open and Restore. Or press Name to keep your plan as it is now.";return}
@@ -611,9 +611,9 @@ const draw=async(fid,sel)=>{
    pb.style.cssText="border:0;background:none;padding:2px;cursor:pointer;line-height:0;color:"+(r.pin?"#0969da":"#8c959f");
    pb.innerHTML='<svg width="16" height="16" style="width:16px;height:16px;max-width:none" viewBox="0 0 24 24" fill="'+(r.pin?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>';
    pb.onclick=async()=>{await setPin(r);draw(r.id??r.t,".vpin")};
-   const nm=more("More actions for version "+vWhen(r.t),[[r.name?"Rename":"Name","pencil",rename]]);
+   const nm=more("More actions for version "+vWhen(r.t),[[r.name?"Rename":"Name","pencil",rename],["Download","download",()=>dl(HDR+r.text,r.t)]]);
    const pv=mk("Preview",prev);pv.className="vpv";pv.setAttribute("aria-label","Preview version "+vWhen(r.t));ib(pv,"eye");
-   row.append(pb,info,nm,pv);
+   row.append(pb,info,pv,nm);
    vl.append(row);
   }
   if(fid!==undefined){const x=vl.querySelector('[data-id="'+fid+'"] '+sel);if(x)x.focus()}
