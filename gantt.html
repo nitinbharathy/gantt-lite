@@ -122,7 +122,7 @@ return {normalize,renderGantt,ganttLayout};
 // Data-only reader for roadmap.js-style text (const NAME=VALUE; with JSON-like values). Never executes the text.
 // parseRoadmap(text) -> {data, header, warnings, error}. header = text before `const editable=` (kept by Save).
 const parseRoadmap=(()=>{
-const KNOWN="editable,planId,title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes".split(","),BAD=["__proto__","constructor","prototype"];
+const KNOWN="editable,planId,title,kinds,msColor,startDate,legend,lullLabel,months,quarters,lulls,lanes,versions".split(","),BAD=["__proto__","constructor","prototype"];
 const ESC={n:"\n",t:"\t",r:"\r","/":"/","\\":"\\",'"':'"',"'":"'"},NUM=/-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y,ID=/[A-Za-z_$][\w$]*/y;
 return text=>{
  const warnings=[];
@@ -235,9 +235,15 @@ cw.addEventListener("mouseleave",()=>tip.style.display="none");
 const J=JSON.stringify;
 const itemStr=i=>`{t:${J(i.t)},k:${J(i.k)},s:[${i.s[0]},${i.s[1]}],d:${J(i.d||"")}${i.ms?",ms:1":""}${i.tbc?",tbc:1":""}}`;
 // everything from "const editable" down is regenerated; the comment header above it is kept as is
-const ser=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,lulls}=model; // model, not the roadmap.js constants, so an opened file is saved as itself
+const serPlan=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,lulls}=model; // model, not the roadmap.js constants, so an opened file is saved as itself
  return `const editable=${editable};\n${curPid?`const planId=${J(curPid)};\n`:""}const title=${J(title)};\nconst kinds=${J(kinds)};\nconst msColor=${J(msColor)};\nconst startDate=${J(startDate)};\nconst legend=${J(legend)};\nconst lullLabel=${J(lullLabel)};\nconst months=${J(months)};\nconst quarters=${J(quarters)};\n// lulls    : [startWeek, endWeek, label]. Calendar lulls drawn as a hatched band across all lanes.\nconst lulls=${J(lulls)};\nconst lanes=[\n`
  +lanes.map(l=>` {n:${J(l.n)},${l.info?`info:${J(l.info)},`:""}items:[\n`+l.items.map(i=>"  "+itemStr(i)).join(",\n")+"]}").join(",\n")+"\n];\n"};
+// named versions are kept in the file, after lanes: {t: time in ms, name, text: the plan from "const editable" down, as it was}
+const cleanVers=a=>Array.isArray(a)?a.filter(v=>v&&typeof v.t=="number"&&typeof v.name=="string"&&v.name&&typeof v.text=="string").map(v=>({t:v.t,name:v.name,text:v.text})):[];
+let fileVers=cleanVers(typeof versions!="undefined"?versions:null); // the named versions of the open file. Written by every Save, and right away when a version is named
+const serVers=l=>l.length?"// versions : named versions from History, kept with the file. Written by the editor: leave as is.\nconst versions=[\n"+l.map(v=>` {t:${v.t},name:${J(v.name)},text:${J(v.text)}}`).join(",\n")+"\n];\n":"";
+const stripVers=t=>t.replace(/^(\/\/ versions :.*\n)?const versions=[\s\S]*$/m,""); // the versions block is always last
+const ser=()=>serPlan()+serVers(fileVers);
 
 /* ---------- version history helpers (top level so the tests can call them) ---------- */
 let curPid=typeof planId=="string"?planId:null; // legacy: a const planId already in the file is kept as it is on Save, never added. It only links old history to the file
@@ -387,7 +393,7 @@ document.addEventListener("keydown",e=>{
  else if((k=="z"&&e.shiftKey)||k=="y"){e.preventDefault();redo()}
 });
 upd();
-openText=ser();openSnapped=false; // the plan as loaded: kept as a version on the first change
+openText=serPlan();openSnapped=false; // the plan as loaded: kept as a version on the first change
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 
 document.getElementById("cp").onclick=async()=>{await navigator.clipboard.writeText(ser());st.textContent="Copied. Paste over 'const editable' down in roadmap.js";st.className=""};
@@ -425,7 +431,7 @@ const vAll=async k=>{const r=await vstore.all(k);return r?r.sort((a,b)=>a.t-b.t)
 let vq=Promise.resolve();const vjob=f=>vq=vq.then(f,f); // history writes run one after another, so two quick snapshots cannot race
 window.historyIdle=()=>vq;window.historyKey=()=>curKey;window.historyOpen=()=>openHistory(); // hooks for the tests: wait for pending writes, read the current key, open the dialog and wait until it is drawn
 function snapshot(why,text,auto,key){ // the plan text and key are taken now; the write happens in the queue
- try{text=stripPid(text===undefined?ser():text)}catch(e){return Promise.resolve()}
+ try{text=stripVers(stripPid(text===undefined?serPlan():text))}catch(e){return Promise.resolve()}
  key=key||vkey();
  return vjob(async()=>{
  try{
@@ -441,6 +447,42 @@ function snapshot(why,text,auto,key){ // the plan text and key are taken now; th
  })
 }
 const keepBefore=why=>Promise.race([snapshot(why),new Promise(r=>setTimeout(r,1500))]); // before a reload: wait for the write, but never more than 1.5 s
+// named versions: the file holds them (fileVers); the browser's history shows them. inFile marks a record whose name is in the file
+const sameV=(a,b)=>a.t===b.t&&a.text===b.text;
+function syncVers(key,list){ // after opening: add the file's named versions to this browser's history
+ return vjob(async()=>{try{
+  const all=await vAll(key);if(all===null)return;
+  for(const v of list){const r=all.find(x=>sameV(x,v));
+   if(!r)await vstore.put({k:key,t:v.t,why:"Named",text:v.text,sum:"",name:v.name,inFile:true});
+   else if(r.name!==v.name||!r.inFile){r.name=v.name;r.inFile=true;await vstore.put(r)}}
+  for(const r of all){
+   if(r.inFile&&!list.some(v=>sameV(r,v))){r.name="";r.inFile=false;await vstore.put(r)} // the name was removed in another browser
+   else if(r.name&&!r.inFile&&key===curKey&&!fileVers.some(v=>sameV(r,v))){fileVers.push({t:r.t,name:r.name,text:r.text});fileVers.sort((a,b)=>a.t-b.t)}} // named here before names went into files: written on the next save
+ }catch(e){}})}
+function markWritten(key,list){ // the file now holds these names
+ return vjob(async()=>{try{const all=await vAll(key);if(all)for(const r of all)if(!r.inFile&&list.some(v=>sameV(r,v))){r.inFile=true;await vstore.put(r)}}catch(e){}})}
+let versPending=false; // a name changed while a Save was writing
+// write only the versions block into the open file, keeping the rest of the file as it is on disk (unsaved edits stay unsaved). Returns a status text
+async function writeVers(){
+ if(!fh)return "Named. It is written into the file when you save";
+ if(saving){versPending=true;return ""}
+ saving=true;svUpd();const list=fileVers.slice(),key=curKey;
+ try{
+  const f=await fh.getFile();
+  if(lastMod!==null&&f.lastModified!==lastMod)return "File changed on disk. The name is written into it on the next Save";
+  const old=await f.text();
+  if(old.indexOf("const editable=")<0)return "That file has no 'const editable' line. The name is kept in this browser";
+  let base=stripVers(old);if(base&&!base.endsWith("\n"))base+="\n";
+  const text=base+serVers(list);
+  if(parseRoadmap(text).error)return "Could not add the name to the file. It is kept in this browser";
+  const w=await fh.createWritable();await w.write(text);await w.close();
+  const f2=await fh.getFile();
+  if(await f2.text()!==text)throw new Error("the file does not hold what was written");
+  lastMod=f2.lastModified;markWritten(key,list);
+  return "Name saved into "+fh.name;
+ }catch(e){return "Could not write the name into the file: "+e.message}
+ finally{saving=false;svUpd();if(dirty)autoSched()}
+}
 async function restoreVersion(r){
  const q=parseRoadmap(r.text),bad=q.error||checkData(q.data);
  if(bad){st.textContent="Restore failed: "+bad;st.className="";return}
@@ -453,7 +495,7 @@ async function openHistory(){
  const old=document.getElementById("vers");if(old){old.close();old.remove()}
  const d=document.createElement("dialog");d.id="vers";
  d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:16px 18px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:520px;max-width:92vw";
- d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Kept in this browser. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore. Double-click one to name it. Click the pin to keep one for good. Named and pinned versions are never removed.</div>';
+ d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Version history</b><button id="vx">Close</button></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Double-click a version to name it. Named versions are saved into the file, so they go wherever the file goes. Other versions and pins are kept in this browser; click the pin to keep one for good. A version is taken when you first change a file, on every Save, and before Discard, Open and Restore.</div>';
  d.addEventListener("keydown",e=>e.stopPropagation()); // page shortcuts stay off while it is open
  d.addEventListener("click",e=>{if(e.target===d)d.close()});
  d.addEventListener("close",()=>d.remove());
@@ -472,7 +514,9 @@ async function openHistory(){
    const a=document.createElement("div");a.style.fontWeight="600";a.textContent=(r.name?r.name+" · ":"")+vWhen(r.t);
    const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";b.textContent=r.why+(r.sum?" · "+r.sum:"");
    info.append(a,b);
-   const rename=async()=>{const n=prompt("Name this version. A named version is kept for good. Leave empty to remove the name.",r.name||"");if(n===null)return;r.name=n.trim();if(!r.name)r.pin=false;await vstore.put(r);draw()};
+   const rename=async()=>{const n=prompt("Name this version. Named versions are saved into the file. Leave empty to remove the name.",r.name||"");if(n===null)return;r.name=n.trim();if(!r.name){r.pin=false;r.inFile=false}await vstore.put(r);
+    fileVers=fileVers.filter(v=>!sameV(v,r));if(r.name){fileVers.push({t:r.t,name:r.name,text:r.text});fileVers.sort((a,b)=>a.t-b.t)}
+    const m=await writeVers();if(m){st.textContent=m;st.className=""}draw()};
    info.ondblclick=rename;
    const D=new Date(r.t),p2=n=>String(n).padStart(2,"0");
    const pb=document.createElement("button");pb.className="vpin";pb.title=r.pin?"Pinned: kept for good. Click to unpin":"Pin: keep this version for good";pb.setAttribute("aria-pressed",r.pin?"true":"false");
@@ -512,7 +556,7 @@ function applyData(d){
  chrome();
  clearTimeout(ct);ct=null;undoS=[];redoS=[];selAt=null;cur=snap0();saved=cur;
  sel=null;selL=null;typesOpen=false;
- openText=ser();openSnapped=false;
+ openText=serPlan();openSnapped=false;
  setDirty(false);render();panel();
 }
 // read a handle, parse it, apply it and make it the file Save writes to. ask: confirm before replacing unsaved edits (else skip then)
@@ -522,7 +566,7 @@ async function loadHandle(h,ask){
  const key=await fileKey(h,typeof r.data.planId=="string"?r.data.planId:null); // before anything changes, so a snapshot never lands under the wrong key
  if(dirty&&(!ask||!confirm("Discard unsaved changes and open "+h.name+"?")))return false;
  if(dirty)snapshot("Before open"); // keep the unsaved edits that are being replaced. The text is taken now, the write finishes on its own
- fh=h;curKey=key;isNew=false;conflict=false;lastMod=f.lastModified;applyData(r.data);
+ fh=h;curKey=key;isNew=false;conflict=false;lastMod=f.lastModified;fileVers=cleanVers(r.data.versions);applyData(r.data);syncVers(key,fileVers);
  if(wantAuto){wantAuto=false;auto=true;abx.checked=true;try{localStorage.setItem("gantt-autosave","1")}catch(e){}svUpd()} // opened from "Open a file to autosave"
  st.textContent=r.warnings.length?"Opened with "+r.warnings.length+" warning(s), see console":""; // opening needs no message: the file name is shown beside the status
  r.warnings.forEach(w=>console.warn(w));
@@ -565,7 +609,7 @@ async function save(isAuto){
    if(k<0){st.textContent="That file has no 'const editable' line. Pick roadmap.js";fh=null;curKey=oldKey;upd();return}
    head=old.slice(0,k);
   }
-  commit();const s0=snap0(),text=head+ser(); // commit first so a pending typing step is not lost by marking this state as saved
+  commit();const s0=snap0(),vs=fileVers.slice(),text=head+serPlan()+serVers(vs); // commit first so a pending typing step is not lost by marking this state as saved
   const w=await fh.createWritable();await w.write(text);await w.close();
   const f2=await fh.getFile();
   if(await f2.text()!==text)throw new Error("the file does not hold what was written");
@@ -573,8 +617,9 @@ async function save(isAuto){
   if(picked)idbPut(fh);
   if(fresh)fileKeys.add(curKey,fh,fh.name); // the new file takes the history the plan already has
   snapshot(isAuto?"Autosaved":"Saved",text.slice(head.length),isAuto,curKey);
+  markWritten(curKey,vs);
  }catch(err){if(picked&&fh){fh=null;curKey=oldKey;upd()}if(err.name!="AbortError")st.textContent="Save failed: "+err.message}
- finally{saving=false;svUpd()}
+ finally{saving=false;svUpd();if(versPending){versPending=false;writeVers().then(m=>{if(m){st.textContent=m;st.className=""}})}}
 }
 document.getElementById("sv").onclick=()=>save(false);
 // Autosave: AUTOSAVE_MS after the last change (window.AUTOSAVE_MS overrides it, for tests). Never without a file handle, never while dragging.
@@ -594,9 +639,10 @@ nb.onclick=async()=>{
  if(dirty)snapshot("Before new plan");
  const cp=v=>JSON.parse(JSON.stringify(v));
  applyData({title:"New plan",kinds:cp(kinds),msColor:model.msColor,startDate:model.startDate,legend:[],lullLabel:model.lullLabel,months:cp(model.months),quarters:cp(model.quarters),lulls:[],lanes:[{n:"Lane 1",items:[]}]});
- fh=null;curKey=newKey();lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
+ fh=null;curKey=newKey();fileVers=[];lastMod=null;conflict=false;isNew=true;auto=false;abx.checked=false;idbPut(null); // no file yet: the first Save asks where to create it
  openSnapped=true;saved="";setDirty(true); // a new plan counts as unsaved so Save is offered
 };
+syncVers(curKey,fileVers); // the named versions of the roadmap.js next to the page
 // on load, show the remembered file instead of the roadmap.js next to the page. Any failure leaves the normal data showing.
 (async()=>{
  try{

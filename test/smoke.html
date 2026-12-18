@@ -392,7 +392,7 @@ smoke("18 New: one empty lane, first Save asks once with the default header", as
 smoke("19 Autosave writes once after the debounce", async A => {
   const h = fakeFile("other.js", OTHER); stubPickers(A, h);
   A.w.AUTOSAVE_MS = 150;
-  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled); // "Saved" shows before the open finishes, so wait for the file
   ok(!A.$("#as").disabled, "Autosave box disabled with a file open");
   A.$("#as").click();
   renameLane(A, 1, "B1"); await sleep(50); renameLane(A, 1, "B2");
@@ -564,6 +564,40 @@ smoke("29 a New plan keeps its history after its first Save creates the file", a
   renameLane(A, 0, "Second"); A.$("#sv").click(); await until(() => h.writes === 2 && isSaved(A));
   const r = await openRows(A); same(savedRows(r), 2, "history did not continue after the file was created: " + r); A.$("#vx").click();
   ok(!/const planId/.test(h.text), "Save must not write a planId");
+});
+
+const nameNewest = async (A, name) => { // double-click the newest row and answer the prompt
+  A.w.prompt = () => name;
+  A.$("#vers .vrow").children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+};
+smoke("30 naming a version writes it into the open file at once, without saving the unsaved edits", async A => {
+  const h1 = fakeFile("named.js", OTHER); stubPickers(A, h1);
+  A.edit(); A.$("#op").click(); await until(() => isSaved(A));
+  renameLane(A, 1, "Unsaved edit");
+  await openRows(A); await nameNewest(A, "Kickoff");
+  await until(() => h1.writes === 1);
+  same(h1.writes, 1, "name was not written into the file");
+  ok(/^const versions=\[/m.test(h1.text), "no versions block: " + h1.text.slice(-200));
+  ok(!h1.text.includes("Unsaved edit"), "naming saved the unsaved edits");
+  await until(() => saveBtnShown(A)); // the write counter goes up just before the save flag is cleared
+  ok(saveBtnShown(A), "the unsaved edit should still be unsaved");
+  const p = parsed(A, h1.text); same(p.error, null, "file does not parse"); same(p.warnings.length, 0, "warnings");
+  same(p.data.versions.map(v => v.name), ["Kickoff"], "names in file");
+  same(p.data.lanes[1].n, "Beta lane", "plan on disk changed");
+  A.$("#vx").click();
+  A.$("#sv").click(); await until(() => h1.writes === 2 && isSaved(A));
+  const q = parsed(A, h1.text); same(q.data.lanes[1].n, "Unsaved edit", "Save"); same(q.data.versions.map(v => v.name), ["Kickoff"], "Save dropped the named version");
+  // a copy of the file brings the named version into History
+  const h2 = fakeFile("copy.js", h1.text); stubPickers(A, h2);
+  { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
+  const r = await openRows(A); ok(r.some(t => t.startsWith("Kickoff")), "the copy's History lacks the named version: " + r);
+  // removing the name removes it from the file
+  const row = A.$$("#vers .vrow").find(x => x.children[1].textContent.startsWith("Kickoff"));
+  A.w.prompt = () => ""; row.children[1].dispatchEvent(new A.w.MouseEvent("dblclick", {bubbles: true}));
+  await until(() => h2.writes === 1);
+  ok(!/const versions=/.test(h2.text), "name not removed from the file");
+  same(parsed(A, h2.text).error, null, "file does not parse after removing the name");
+  A.$("#vx").click();
 });
 
 (async () => {

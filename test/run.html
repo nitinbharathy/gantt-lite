@@ -221,6 +221,16 @@ test("parser: ser() output parses back to the original data", async () => {
   eq(known(r.data), known(await loadSample()));
 });
 // version history: plan id and the pure helpers
+test("versions: written after lanes, parsed back, and left out of the plan text", async () => {
+  const parse = await loadParser();
+  const code = "fileVers=[{t:1700000000000,name:'Kick \"off\"',text:serPlan()}];window.__out=ser()+'\\n@@'+serPlan()+'\\n@@'+stripVers(ser())";
+  const [out, plan, stripped] = (await legacyRun({clock: [2027, 11, 10], code})).out.split("\n@@");
+  const r = parse(out);
+  eq(r.error, null); eq(r.warnings.length, 0);
+  eq(r.data.versions.length, 1); eq(r.data.versions[0].name, 'Kick "off"'); eq(r.data.versions[0].text, plan);
+  eq(String(out.indexOf("const versions") > out.indexOf("const lanes")), "true");
+  eq(stripped, plan);
+});
 test("planId: never added, kept when the file had one, read back with no warnings", async () => {
   const parse = await loadParser();
   const none = (await legacyRun({clock: [2027, 11, 10], code: "window.__out=ser()"})).out;

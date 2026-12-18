@@ -5,7 +5,7 @@ Spec for `roadmap.js`, the data file read by `gantt.html`. Written so a person o
 ## Rules that must hold
 
 - The file is plain JavaScript: only `const` declarations and comments. No imports, no functions, no `export`. The page loads it with a `<script>` tag.
-- Every constant below must be present, with exactly these names. A missing one stops the page from drawing.
+- Every constant below must be present, with exactly these names, except the ones marked optional. A missing one stops the page from drawing.
 - Strings use double quotes. Escape any `"` inside a string as `\"`.
 - Keep the comment header above `const editable`. The editor's Save rewrites everything from the `const editable` line down and keeps what is above it.
 - Time is in weeks counted from a start date you choose, with 4 weeks to a month. Week 0 is the start of the first month.
@@ -27,8 +27,9 @@ Spec for `roadmap.js`, the data file read by `gantt.html`. Written so a person o
 | `quarters` | array | Each entry is `[label, startWeek, endWeek, phase, colour]`. Entries must be contiguous: each starts where the previous ended, the first starts at 0. `phase` is the text under the heading. |
 | `lulls` | array | Each entry is `[startWeek, endWeek, label]`. Hatched band across all lanes. May be `[]`. |
 | `lanes` | array | The rows of the chart. See below. |
+| `versions` | array | Optional. Named versions, written by the editor's History. Each entry is `{t, name, text}`: time in ms, the name, and the whole plan from `const editable` down as one string. Do not create or edit it. When rewriting the file, copy it unchanged as the last declaration. |
 
-Keep the declaration order as in the sample. `planId`, if present, comes right after `editable`.
+Keep the declaration order as in the sample. `planId`, if present, comes right after `editable`. `versions`, if present, comes last, after `lanes`.
 
 ### Lanes and items
 
