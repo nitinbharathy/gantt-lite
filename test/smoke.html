@@ -598,12 +598,17 @@ smoke("30 naming a version writes it into the open file at once, without saving 
   const h2 = fakeFile("copy.js", h1.text); stubPickers(A, h2);
   { const k0 = A.w.historyKey(); A.$("#op").click(); await until(() => A.w.historyKey() !== k0); }
   const r = await openRows(A); ok(r.some(t => t.startsWith("Kickoff")), "the copy's History lacks the named version: " + r);
-  // removing the name removes it from the file
+  // removing the name keeps the version in the file, unnamed; unpinning removes it
   const row = vEls(A).find(x => x.querySelector(".vedit").textContent.startsWith("Kickoff"));
+  ok(row.querySelector(".vpin").getAttribute("aria-pressed") === "true", "a version from the file should show as pinned");
   nameIn(A, info(row), "");
   await until(() => h2.writes === 1);
-  ok(!/const versions=/.test(h2.text), "name not removed from the file");
-  same(parsed(A, h2.text).error, null, "file does not parse after removing the name");
+  same(vnames(A, h2.text), [""], "removing the name should keep the version in the file");
+  await until(() => A.$("#vers .vrow .vpin[aria-pressed=true]"));
+  A.$("#vers .vrow .vpin[aria-pressed=true]").click();
+  await until(() => h2.writes === 2);
+  ok(!/const versions=/.test(h2.text), "unpinning did not remove the version from the file");
+  same(parsed(A, h2.text).error, null, "file does not parse after unpinning");
   A.$("#vx").click();
 });
 
@@ -717,6 +722,34 @@ smoke("36 Name current version works with no versions yet, and names an unchange
   await until(() => /^Again/.test(rows(A)[0] || ""));
   same(rows(A).length, 1, "a second version was made for an unchanged plan");
   A.$("#vx").click();
+});
+
+smoke("39 Pin keeps a version in the file, and is off with no file open", async A => {
+  A.edit(); renameLane(A, 1, "P");
+  await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
+  ok(A.$("#vers .vrow .vpin").disabled, "Pin should be off with no file open"); ok(A.$("#vcpin").disabled, "top row Pin should be off with no file open");
+  A.$("#vx").click();
+  const h = fakeFile("pin.js", OTHER); stubPickers(A, h);
+  A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A)); // Save picks the file
+  renameLane(A, 1, "Q"); // the Saved version is now an earlier one
+  await A.w.historyOpen(); await until(() => A.$("#vers .vrow .vpin"));
+  const pb = A.$("#vers .vrow .vpin"); ok(!pb.disabled, "Pin should be on once a file is open");
+  pb.click(); await until(() => h.writes === 2);
+  same(vnames(A, h.text), [""], "pinning should write an unnamed version into the file");
+  await until(() => A.$("#vers .vrow .vpin[aria-pressed=true]"));
+  A.$("#vers .vrow .vpin[aria-pressed=true]").click(); await until(() => h.writes === 3);
+  ok(!/const versions=/.test(h.text), "unpinning did not remove the version from the file");
+  A.$("#vx").click();
+});
+
+smoke("40 a pin from before pins went into files is written into the file on the next save", async A => {
+  const h = fakeFile("old.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  const key = A.w.historyKey(), text = A.js("stripVers(stripPid(serPlan()))");
+  await A.w.HISTORY_STORE.put({k: key, t: 1700000000000, why: "Saved", text, sum: "", pin: true});
+  stubPickers(A, h); A.$("#op").click(); await until(() => A.js("fileVers.length") === 1); // reopen: History is read again
+  renameLane(A, 1, "Later"); A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  same(vnames(A, h.text), [""], "the old browser-only pin should be in the file after Save");
 });
 
 (async () => {

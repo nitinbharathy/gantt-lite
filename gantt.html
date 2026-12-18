@@ -238,10 +238,10 @@ const itemStr=i=>`{t:${J(i.t)},k:${J(i.k)},s:[${i.s[0]},${i.s[1]}],d:${J(i.d||""
 const serPlan=()=>{const {title,msColor,startDate,legend,lullLabel,months,quarters,lulls}=model; // model, not the roadmap.js constants, so an opened file is saved as itself
  return `const editable=${editable};\n${curPid?`const planId=${J(curPid)};\n`:""}const title=${J(title)};\nconst kinds=${J(kinds)};\nconst msColor=${J(msColor)};\nconst startDate=${J(startDate)};\nconst legend=${J(legend)};\nconst lullLabel=${J(lullLabel)};\nconst months=${J(months)};\nconst quarters=${J(quarters)};\n// lulls    : [startWeek, endWeek, label]. Calendar lulls drawn as a hatched band across all lanes.\nconst lulls=${J(lulls)};\nconst lanes=[\n`
  +lanes.map(l=>` {n:${J(l.n)},${l.info?`info:${J(l.info)},`:""}items:[\n`+l.items.map(i=>"  "+itemStr(i)).join(",\n")+"]}").join(",\n")+"\n];\n"};
-// named versions are kept in the file, after lanes: {t: time in ms, name, text: the plan from "const editable" down, as it was}
-const cleanVers=a=>{if(!Array.isArray(a))return [];const ok=a.filter(v=>v&&typeof v.t=="number"&&typeof v.name=="string"&&v.name&&typeof v.text=="string");if(ok.length<a.length)console.warn("versions: ignored "+(a.length-ok.length)+" entry(s) without a number t, a name and a text");return ok.map(v=>({t:v.t,name:v.name,text:v.text}))};
-let fileVers=cleanVers(typeof versions!="undefined"?versions:null); // the named versions of the open file. Written by every Save, and right away when a version is named
-const serVers=l=>l.length?"// versions : named versions from History, kept with the file. Written by the editor: leave as is.\nconst versions=[\n"+l.map(v=>` {t:${v.t},name:${J(v.name)},text:${J(v.text)}}`).join(",\n")+"\n];\n":"";
+// pinned versions are kept in the file, after lanes: {t: time in ms, name ("" when unnamed), text: the plan from "const editable" down, as it was}
+const cleanVers=a=>{if(!Array.isArray(a))return [];const ok=a.filter(v=>v&&typeof v.t=="number"&&(v.name===undefined||typeof v.name=="string")&&typeof v.text=="string");if(ok.length<a.length)console.warn("versions: ignored "+(a.length-ok.length)+" entry(s) without a number t and a text");return ok.map(v=>({t:v.t,name:v.name||"",text:v.text}))};
+let fileVers=cleanVers(typeof versions!="undefined"?versions:null); // the pinned versions of the open file. Written by every Save, and right away when a version is pinned, unpinned or renamed
+const serVers=l=>l.length?"// versions : pinned versions from History, kept with the file. Written by the editor: leave as is.\nconst versions=[\n"+l.map(v=>` {t:${v.t},name:${J(v.name)},text:${J(v.text)}}`).join(",\n")+"\n];\n":"";
 const stripVers=t=>t.replace(/^(\/\/ versions :.*\n)?const versions=[\s\S]*$/m,""); // the versions block is always last
 const ser=()=>serPlan()+serVers(fileVers);
 
@@ -307,7 +307,7 @@ const mwrap=document.createElement("span");mwrap.className="seg"; // Save and th
 mb.onclick=()=>{mn.style.display=mn.style.display=="none"?"block":"none"};
 document.addEventListener("click",e=>{if(!mwrap.contains(e.target))mn.style.display="none"});
 document.addEventListener("keydown",e=>{if(e.key=="Escape")mn.style.display="none"});
-const hb=document.createElement("button");hb.id="hs";hb.textContent="History";hb.title="Earlier versions of this plan, kept in this browser";hb.onclick=()=>openHistory();
+const hb=document.createElement("button");hb.id="hs";hb.textContent="History";hb.title="Earlier versions of this plan";hb.onclick=()=>openHistory();
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
 const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
 const sp2=sp.cloneNode();sp2.id="sp2";const ur=document.createElement("span");ur.className="seg";ur.append(udb,rdb); // Undo and Redo are one joined pair
@@ -447,17 +447,18 @@ function snapshot(why,text,auto,key){ // the plan text and key are taken now; th
  })
 }
 const keepBefore=why=>Promise.race([snapshot(why),new Promise(r=>setTimeout(r,1500))]); // before a reload: wait for the write, but never more than 1.5 s
-// named versions: the file holds them (fileVers); the browser's history shows them. inFile marks a record whose name is in the file
+// pinned versions: the file holds them (fileVers); the browser's history shows them. pin: kept in the file. inFile: the file has it now. kv: record from after pins went into files
 const sameV=(a,b)=>a.t===b.t&&a.text===b.text;
-function syncVers(key,list){ // after opening: add the file's named versions to this browser's history
+function syncVers(key,list){ // after opening: the file's versions show in this browser's history, pinned
  return vjob(async()=>{try{
   const all=await vAll(key);if(all===null)return;
   for(const v of list){const r=all.find(x=>sameV(x,v));
-   if(!r)await vstore.put({k:key,t:v.t,why:"Named",text:v.text,sum:"",name:v.name,inFile:true});
-   else if(r.name!==v.name||!r.inFile){r.name=v.name;r.inFile=true;await vstore.put(r)}}
-  for(const r of all){
-   if(r.inFile&&!list.some(v=>sameV(r,v))){r.name="";r.inFile=false;await vstore.put(r)} // the name was removed in another browser
-   else if(r.name&&!r.inFile&&key===curKey&&!fileVers.some(v=>sameV(r,v))){fileVers.push({t:r.t,name:r.name,text:r.text});fileVers.sort((a,b)=>a.t-b.t)}} // named here before names went into files: written on the next save
+   if(!r)await vstore.put({k:key,t:v.t,why:"Named",text:v.text,sum:"",name:v.name,pin:true,inFile:true,kv:1});
+   else if(r.name!==v.name||!r.inFile||!r.pin||!r.kv){r.name=v.name;r.pin=true;r.inFile=true;r.kv=1;await vstore.put(r)}}
+  for(const r of all){if(list.some(v=>sameV(r,v)))continue;
+   if(r.inFile){r.pin=false;r.inFile=false;r.kv=1;await vstore.put(r);continue} // unpinned in another browser
+   if(!r.kv&&(r.pin||r.name)){r.pin=true;r.kv=1;await vstore.put(r)} // pinned or named before pins went into files: kept in the file from now on
+   if(r.pin&&key===curKey&&!fileVers.some(v=>sameV(r,v))){fileVers.push({t:r.t,name:r.name||"",text:r.text});fileVers.sort((a,b)=>a.t-b.t)}} // written on the next save
  }catch(e){}})}
 function markWritten(key,list){ // the file now holds these names
  return vjob(async()=>{try{const all=await vAll(key);if(all)for(const r of all)if(!r.inFile&&list.some(v=>sameV(r,v))){r.inFile=true;await vstore.put(r)}}catch(e){}})}
@@ -479,21 +480,29 @@ async function writeVersNow(list){
  if(await f2.text()!==text)throw new Error("the file does not hold what was written");
  lastMod=f2.lastModified;return "";
 }
-// name (or, with "", un-name) version r: the file first, then this browser. Nothing changes if the file cannot be written
-function setName(r,name){
+// pin, unpin or rename version r: the file first, then this browser. Nothing changes if the file cannot be written.
+// ch: {name} renames ("" removes the name), {flip:true} toggles the pin. Naming an unnamed version pins it
+function setKeep(r,ch){
  return fjob(async()=>{
-  const key=curKey,nl=fileVers.filter(v=>!sameV(v,r)); // the list as it is now, after any earlier change in the queue
-  if(name){nl.push({t:r.t,name,text:r.text});nl.sort((a,b)=>a.t-b.t)}
-  let msg;
-  if(fh){let why;try{why=await writeVersNow(nl)}catch(e){why=e.message}
-   if(why)return (name?"Could not save the name into the file: ":"Could not remove the name from the file: ")+why;
-   msg=name?"Name saved into "+fh.name:"Name removed from "+fh.name}
-  else msg=name?"Named. It is written into the file when you save":"Name removed";
+  const key=curKey;let x=null;
+  await vjob(async()=>{try{const all=await vAll(key);x=all&&(all.find(y=>y.id===r.id)||all.find(y=>sameV(y,r)))||null}catch(e){}}); // read fresh in the queue, so it cannot overwrite a newer change
+  if(!x)return "";
+  const was=!!x.pin,old=x.name||"",name="name" in ch?ch.name:old;
+  let pin=ch.flip?!was:was;
+  if("name" in ch&&name&&!old&&fh)pin=true;
+  if(pin&&!was&&!fh)return "Open or save a file to keep versions in it";
+  const nl=fileVers.filter(v=>!sameV(v,x)); // the list as it is now, after any earlier change in the queue
+  if(pin){nl.push({t:x.t,name,text:x.text});nl.sort((a,b)=>a.t-b.t)}
+  let msg="",wrote=false;
+  if(fh&&(pin!==was||pin&&name!==old)){let why;try{why=await writeVersNow(nl)}catch(e){why=e.message}
+   if(why)return "Could not "+(pin===was?(name?"save the name into":"remove the name from"):pin?"keep the version in":"remove the version from")+" the file: "+why;
+   wrote=true;msg=pin===was?(name?"Name saved into ":"Name removed from ")+fh.name:pin?"Kept in "+fh.name:"Removed from "+fh.name}
+  else if(name!==old)msg=name?(pin?"Named":"Named. Open or save a file, then pin it to keep it in the file"):"Name removed";
   fileVers=nl;
-  await vjob(async()=>{try{const all=await vAll(key);const x=all&&(all.find(y=>y.id===r.id)||all.find(y=>sameV(y,r)));if(!x)return;
-   x.name=name;x.inFile=!!(fh&&name);if(!name)x.pin=false;await vstore.put(x)}catch(e){}});
+  await vjob(async()=>{try{const all=await vAll(key);const y=all&&all.find(z=>z.id===x.id);if(!y)return;
+   y.name=name;y.pin=pin;y.inFile=wrote?pin:pin&&!!x.inFile;y.kv=1;await vstore.put(y)}catch(e){}});
   return msg})}
-const setPin=r=>vjob(async()=>{try{const all=await vAll(curKey);const x=all&&all.find(y=>y.id===r.id);if(x){x.pin=!x.pin;await vstore.put(x)}}catch(e){}}); // read fresh in the queue, so it cannot overwrite a newer change
+const setName=(r,name)=>setKeep(r,{name}),setPin=r=>setKeep(r,{flip:true});
 async function restoreVersion(r){
  const q=parseRoadmap(r.text),bad=q.error||checkData(q.data);
  if(bad){st.textContent="Restore failed: "+bad;st.className="";return}
@@ -502,7 +511,7 @@ async function restoreVersion(r){
  openSnapped=true;saved="";setDirty(true); // unsaved until Save (or Autosave), so the file is not overwritten behind your back
  st.textContent="Restored the version from "+vWhen(r.t);
 }
-const WHY={"Opened":"When you opened the file","Saved":"Saved","Autosaved":"Autosaved","Before open":"Before opening another file","Before new plan":"Before starting a new plan","Before restore":"Before restoring a version","Before discard":"Before discarding changes","Snapshot":"Your plan when named","Named":"Named version"},whyLabel=w=>WHY[w]||w;
+const WHY={"Opened":"When you opened the file","Saved":"Saved","Autosaved":"Autosaved","Before open":"Before opening another file","Before new plan":"Before starting a new plan","Before restore":"Before restoring a version","Before discard":"Before discarding changes","Snapshot":"Your plan when named","Named":"From the file"},whyLabel=w=>WHY[w]||w;
 const ICO={eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',pencil:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',download:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',restore:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.7 3M3 4v5h5"/>',back:'<path d="M15 18l-6-6 6-6"/>'};
 const ico=n=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;max-width:none;vertical-align:-2px;margin-right:5px">'+ICO[n]+'</svg>',ib=(b,n)=>{b.insertAdjacentHTML("afterbegin",ico(n));return b};
 function dlFile(text,t){const D=new Date(t),p2=n=>String(n).padStart(2,"0"),u=URL.createObjectURL(new Blob([text],{type:"text/javascript"})),l=document.createElement("a");l.href=u;l.download="roadmap-"+D.getFullYear()+p2(D.getMonth()+1)+p2(D.getDate())+"-"+p2(D.getHours())+p2(D.getMinutes())+".js";l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -526,27 +535,27 @@ async function openHistory(){
  const old=document.getElementById("vers");if(old){old.close();old.remove()}
  const d=document.createElement("dialog");d.id="vers";d.setAttribute("aria-labelledby","vh");
  d.style.cssText="border:1px solid rgba(31,35,40,.18);border-radius:12px;padding:16px 18px;box-shadow:0 10px 40px rgba(31,35,40,.25);font:13px system-ui,sans-serif;color:var(--ink);width:520px;max-width:92vw";
- d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="vh" role="heading" aria-level="2">Version history</b><button id="vx">Close</button></div><div id="vc"></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Named versions are saved in the file. Pinned ones stay in this browser. The rest are kept here for 30 days.</div>';
+ d.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b id="vh" role="heading" aria-level="2">Version history</b><button id="vx">Close</button></div><div id="vc"></div><div id="vl" style="overflow:auto;max-height:55vh"></div><div id="vcap" style="margin-top:10px;font-size:11px;color:#9a6700" hidden></div><div style="margin-top:10px;color:var(--mute);font-size:11px">Pinned versions are saved in the file and travel with it. The rest stay in this browser for 30 days.</div>';
  d.addEventListener("keydown",e=>e.stopPropagation()); // page shortcuts stay off while it is open
- d.insertAdjacentHTML("afterbegin",'<style>.vmi:hover,.vmi:focus-visible{background:#eaeef2!important;outline:none}.vmi{border-radius:4px}#vers .vedit{cursor:text}#vers .vedit:not(:has(input)):hover{text-decoration:underline dotted;text-underline-offset:3px}#vers .vedit:not(:has(input)):hover::after{content:"\\270E";margin-left:6px;color:var(--mute);font-weight:400}</style>');
+ d.insertAdjacentHTML("afterbegin",'<style>.vmi:hover,.vmi:focus-visible{background:#eaeef2!important;outline:none}.vmi{border-radius:4px}.vpin{border-radius:4px}.vpin:not(:disabled):hover,.vpin:not(:disabled):focus-visible{background:#eaeef2!important;color:#0969da!important;outline:none}#vers .vedit{cursor:text}#vers .vedit:not(:has(input)):hover{text-decoration:underline dotted;text-underline-offset:3px}#vers .vedit:not(:has(input)):hover::after{content:"\\270E";margin-left:6px;color:var(--mute);font-weight:400}</style>');
  let down=null; // close only when the press and the release both happened on the backdrop, so a drag that ends outside does not close it
  d.addEventListener("mousedown",e=>{down=e.target});
  d.addEventListener("click",e=>{if(e.target!==d||down!==d)return;const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close()});
  d.addEventListener("close",()=>d.remove());
  d.querySelector("#vx").onclick=()=>d.close();
-const curRec=async pin=>{ // the version that is exactly the plan as it is now. With none, one is made (pinned when asked)
+const curRec=async()=>{ // the version that is exactly the plan as it is now. With none, one is made
   let text;try{text=stripVers(stripPid(serPlan()))}catch(e){return null}
   const key=vkey();let rec=null,made=false;
   await vjob(async()=>{try{
    const all=await vAll(key);if(all===null)return;
    rec=all.slice().reverse().find(x=>x.text===text);
    if(!rec){const own=all.filter(x=>x.why!=="Named"),last=own[own.length-1],nr=parseRoadmap(text),pr=last?parseRoadmap(last.text):null;
-    rec={k:key,t:Date.now(),why:"Snapshot",text,sum:nr.error?"":sumDiff(pr&&!pr.error?pr.data:null,nr.data)};if(pin)rec.pin=true;await vstore.put(rec);made=true}
+    rec={k:key,t:Date.now(),why:"Snapshot",text,sum:nr.error?"":sumDiff(pr&&!pr.error?pr.data:null,nr.data)};await vstore.put(rec);made=true}
   }catch(e){}});
   return {rec,made}};
 const noHist=()=>{st.textContent="History is not available in this browser, so the version cannot be kept";st.className="";draw()};
 const nameCurrent=async n=>{const o=await curRec();if(!o)return;if(!o.rec)return noHist();const m=await setName(o.rec,n);st.textContent=m;st.className="";draw()};
-const pinCurrent=async()=>{const o=await curRec(true);if(!o)return;if(!o.rec)return noHist();if(!o.made)await setPin(o.rec);draw()};
+const pinCurrent=async()=>{const o=await curRec();if(!o)return;if(!o.rec)return noHist();const m=await setPin(o.rec);if(m){st.textContent=m;st.className=""}draw()};
  document.body.append(d);d.showModal();
  const vl=d.querySelector("#vl"),mk=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b},btnLike=(el,label,f)=>{el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label",label);el.addEventListener("keydown",e=>{if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();f()}})};
 // the plan as it is now: where it stands, kept up to date while this window is open
@@ -562,10 +571,10 @@ const pinCurrent=async()=>{const o=await curRec(true);if(!o)return;if(!o.rec)ret
  // the newest version that is exactly the plan as it is now. It carries the Current tag; with none, the plan gets its own row on top
  const findCur=all=>{let t;try{t=stripVers(stripPid(serPlan()))}catch(e){return null}return all?all.slice().reverse().find(x=>x.text===t)||null:null};
  const dl=dlFile;
- // a named version is in the file; only say so when it is not there yet
- const fileBadge=r=>{const bg=document.createElement("span");bg.textContent=r.inFile?"":"Not in the file yet";bg.style.cssText="margin-left:8px;padding:0 6px;border-radius:9px;font-weight:500;font-size:11px;background:#fff8c5;color:#9a6700";if(r.inFile)bg.hidden=true;return bg};
- const pinBtn=(on,what,f)=>{const pb=document.createElement("button");pb.className="vpin";pb.title=on?"Pinned: kept for good. Click to unpin":"Pin: keep this version for good";pb.setAttribute("aria-pressed",on?"true":"false");pb.setAttribute("aria-label","Pin "+what);
-  pb.style.cssText="border:0;background:none;padding:2px;cursor:pointer;line-height:0;color:"+(on?"#0969da":"#8c959f");
+ // Pin keeps a version in the file. With no file open there is nowhere to keep it, so Pin is off (a pinned one can still be unpinned)
+ const pinBtn=(on,what,f)=>{const pb=document.createElement("button");pb.className="vpin";const off=!on&&!fh;pb.disabled=off;
+  pb.title=on?"Pinned: kept in the file. Click to remove it from the file":off?"Open or save a file to keep versions in it":"Pin: keep this version in the file";pb.setAttribute("aria-pressed",on?"true":"false");pb.setAttribute("aria-label","Pin "+what);
+  pb.style.cssText="border:0;background:none;padding:2px;line-height:0;cursor:"+(off?"default;opacity:.4":"pointer")+";color:"+(on?"#0969da":"#8c959f");
   pb.innerHTML='<svg width="16" height="16" style="width:16px;height:16px;max-width:none" viewBox="0 0 24 24" fill="'+(on?"currentColor":"none")+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z"/></svg>';
   pb.onclick=f;return pb};
  // overflow menu: a "⋯" button that opens a small menu of [text,icon,action,id] items. Escape or a click elsewhere closes it
@@ -585,12 +594,12 @@ const draw=async(fid,sel)=>{
  await vq; // let pending writes finish so the list is complete
   const all=await vAll(vkey());
   vc.textContent="";liveEl=null;
+  {const c=d.querySelector("#vcap"),n=fileVers.length;c.hidden=n<=10;c.textContent=n>10?"This file keeps "+n+" pinned versions. Unpin old ones to keep it small.":""}
   const cur=findCur(all);
   { // the plan as it is now: always one row on top. A saved version that matches it is shown here, not again in the list
    const row=document.createElement("div");row.className="vcur";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:2px solid #d0d7de;margin-bottom:2px";
    const info=document.createElement("div");info.style.cssText="flex:1;min-width:0";
    const a=document.createElement("div");a.style.fontWeight="600";a.className="vedit";const cn=cur&&cur.name||"",ren=()=>editName(a,cn,nameCurrent);a.title="Click to "+(cn?"rename":"name")+" this version";a.textContent=cn||"Current version";a.onclick=ren;btnLike(a,(cn?"Rename":"Name")+" the current version",ren);
-   if(cn)a.append(fileBadge(cur));
    const b=document.createElement("div");b.style.cssText="color:var(--mute)";b.textContent=curStatus();b.setAttribute("aria-live","polite");liveEl=b;info.append(a,b);
    const dn=mk("Download",()=>{let t;try{t=serPlan()}catch(e){return}dl(HDR+t,Date.now())});dn.setAttribute("aria-label","Download the current version");ib(dn,"download");
    if(all===null){const w=document.createElement("div");w.style.cssText="color:var(--mute)";w.textContent="Naming needs History, which is not available in this browser.";info.append(w);info.style.marginLeft="26px";row.append(info,dn)}
@@ -599,7 +608,7 @@ const draw=async(fid,sel)=>{
    vc.append(row)}
   if(all===null){vl.textContent="History is not available in this browser.";return}
   const past=all.filter(r=>r!==cur).reverse();
-  if(!past.length){vl.textContent=all.length?"No earlier versions yet.":"No versions yet. One is kept when you first change a file, on every Save, and before Discard, Open and Restore. Or press Name to keep your plan as it is now.";vl.style.cssText+=";color:var(--mute);padding:8px 2px";return}
+  if(!past.length){vl.textContent=all.length?"No earlier versions yet.":"No versions yet. One is kept when you first change a file, on every Save, and before Discard, Open and Restore. Or pin your plan to keep it in the file as it is now.";vl.style.cssText+=";color:var(--mute);padding:8px 2px";return}
   vl.textContent="";vl.style.color="";vl.style.padding="";
   for(const r of past){
    const row=document.createElement("div");row.className="vrow";row.style.cssText="display:flex;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px solid #eaeef2";
@@ -609,14 +618,13 @@ const draw=async(fid,sel)=>{
    const prev=()=>previewVersion(r,async()=>{d.close();await restoreVersion(r)});
    row.onclick=e=>{if(!e.target.closest("button,input,.vedit"))prev()};
    row.onkeydown=e=>{if(e.target===row&&(e.key==="Enter"||e.key===" ")){e.preventDefault();prev()}};
-   if(r.name)a.append(fileBadge(r));
    const b=document.createElement("div");b.style.cssText="color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
    b.textContent=r.sum||whyLabel(r.why);
    info.append(a,b);
    const rename=()=>editName(a,r.name||"",async n=>{const m=await setName(r,n);st.textContent=m;st.className="";draw(r.id??r.t,".vedit")});
    a.onclick=rename;btnLike(a,(r.name?"Rename":"Name")+" version "+vWhen(r.t),rename);
    const D=new Date(r.t),p2=n=>String(n).padStart(2,"0");
-   const pb=pinBtn(r.pin,"version "+vWhen(r.t),async()=>{await setPin(r);draw(r.id??r.t,".vpin")});
+   const pb=pinBtn(r.pin,"version "+vWhen(r.t),async()=>{const m=await setPin(r);if(m){st.textContent=m;st.className=""}draw(r.id??r.t,".vpin")});
    const nm=more("More actions for version "+vWhen(r.t),[[r.name?"Rename":"Name","pencil",rename],["Download","download",()=>dl(HDR+r.text,r.t)]]);
    const pv=mk("Preview",prev);pv.className="vpv";pv.setAttribute("aria-label","Preview version "+vWhen(r.t));ib(pv,"eye");
    row.append(pb,info,pv,nm);

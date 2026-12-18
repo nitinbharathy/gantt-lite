@@ -27,7 +27,7 @@ Spec for `roadmap.js`, the data file read by `gantt.html`. Written so a person o
 | `quarters` | array | Each entry is `[label, startWeek, endWeek, phase, colour]`. Entries must be contiguous: each starts where the previous ended, the first starts at 0. `phase` is the text under the heading. |
 | `lulls` | array | Each entry is `[startWeek, endWeek, label]`. Hatched band across all lanes. May be `[]`. |
 | `lanes` | array | The rows of the chart. See below. |
-| `versions` | array | Optional. Named versions, written by the editor's History. Each entry is `{t, name, text}`: time in ms, the name, and the whole plan from `const editable` down as one string. Do not create or edit it. When rewriting the file, copy it unchanged as the last declaration. |
+| `versions` | array | Optional. Pinned versions, written by the editor's History. Each entry is `{t, name, text}`: time in ms, the name (`""` when unnamed), and the whole plan from `const editable` down as one string. Do not create or edit it. When rewriting the file, copy it unchanged as the last declaration. |
 
 Keep the declaration order as in the sample. `planId`, if present, comes right after `editable`. `versions`, if present, comes last, after `lanes`.
 
