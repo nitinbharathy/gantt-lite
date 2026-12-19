@@ -762,6 +762,25 @@ smoke("40 a pin from before pins went into files is written into the file on the
   same(vnames(A, h.text), [""], "the old browser-only pin should be in the file after Save");
 });
 
+smoke("41 pinning the current version with unsaved changes saves them first, with Autosave off", async A => {
+  const h = fakeFile("pinsave.js", OTHER); stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  ok(!A.$("#as").checked, "test setup: Autosave should be off");
+  await renameLaneSure(A, 1, "Unsaved lane"); await until(() => saveBtnShown(A));
+  same(h.writes, 0, "test setup: nothing written yet");
+  await A.w.historyOpen(); await until(() => A.$("#vcpin"));
+  const pb = A.$("#vcpin"); ok(pb.dataset.save === "1" && pb.querySelector("circle"), "the top Pin should show the save-and-pin icon");
+  ok(/Save your changes/.test(pb.title), "tooltip: " + pb.title);
+  A.$("#vmore").click(); ok(A.$("#vpn") && /Save changes and keep in file/.test(A.$("#vpn").textContent), "menu: " + (A.$("#vpn") || {}).textContent);
+  A.$("#vpn").dispatchEvent(new A.w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  pb.click(); await until(() => h.writes === 2 && isSaved(A));
+  ok(h.text.includes("Unsaved lane"), "the file's plan should hold the changes");
+  same(vnames(A, h.text), [""], "the version should be pinned in the file");
+  await until(() => A.$("#vcpin[aria-pressed=true]")); ok(!A.$("#vcpin").dataset.save, "once saved, the plain pin icon is back");
+  ok(/Saved changes\. Kept in pinsave\.js/.test(A.$("#st").textContent), "status: " + A.$("#st").textContent);
+  A.$("#vx").click();
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
