@@ -814,6 +814,14 @@ smoke("43 a version whose plan is the same as the newest one is not kept, even i
   await snap(plan.replace("Same", "Different")); await A.w.historyOpen(); same(rows(A).length, n0 + 1, "a real change is still kept"); A.$("#vx").click();
 });
 
+smoke("44 History is in the menu under the Save arrow and opens from there", async A => {
+  A.edit(); const h = A.$("#hs"); ok(h && h.parentElement === A.$("#mb").nextElementSibling, "History button is not inside the Save menu");
+  A.$("#mb").click(); ok(getComputedStyle(h).display !== "none" && h.getBoundingClientRect().width > 0, "History is not visible once the menu is open");
+  h.click(); await until(() => A.$("#vers")); ok(A.$("#vers"), "History did not open"); ok(A.$("#mb").nextElementSibling.style.display === "none", "the menu stayed open"); A.$("#vx").click();
+  const shown = id => A.$(id).getBoundingClientRect().width > 0; ok(!shown("#nw") && !shown("#op"), "New and Open are visible while editing");
+  A.$("#eb").click(); await until(() => A.js("editing") === false); ok(shown("#nw") && shown("#op"), "New and Open are not visible in view mode");
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {

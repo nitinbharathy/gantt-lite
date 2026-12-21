@@ -339,7 +339,7 @@ const ob=document.createElement("button");ob.id="op";ob.textContent="Open";ob.ti
 const nb=document.createElement("button");nb.id="nw";nb.textContent="New";nb.title="Start an empty plan. The first Save asks where to create the file";
 const abl=document.createElement("label");abl.style.cssText="display:flex;align-items:center;gap:6px;font:12px system-ui,sans-serif";abl.innerHTML='<input type="checkbox" id="as">Autosave';const abx=abl.firstChild;
 // the menu button holds settings. It opens under the toolbar and closes on a click elsewhere or Escape
-const mb=document.createElement("button");mb.id="mb";mb.textContent="▾";mb.title="Save options";
+const mb=document.createElement("button");mb.id="mb";mb.textContent="▾";mb.title="Save options and History";
 const mn=document.createElement("div");mn.style.cssText="display:none;position:absolute;top:calc(100% + 12px);right:0;padding:6px 10px;border-radius:10px;white-space:nowrap;background:rgba(255,255,255,.85);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)";const abo=document.createElement("button");abo.id="ao";abo.textContent="Open a file to autosave";abo.title="Choose the file to write to. Autosave turns on once it is open";
 abo.onclick=()=>{mn.style.display="none";wantAuto=true;const rb=document.getElementById("rb");Promise.resolve((rb||ob).onclick()).finally(()=>{wantAuto=false})};
 mn.append(abl,abo);
@@ -347,7 +347,8 @@ const mwrap=document.createElement("span");mwrap.className="seg"; // Save and th
 mb.onclick=()=>{mn.style.display=mn.style.display=="none"?"block":"none"};
 document.addEventListener("click",e=>{if(!mwrap.contains(e.target))mn.style.display="none"});
 document.addEventListener("keydown",e=>{if(e.key=="Escape")mn.style.display="none"});
-const hb=document.createElement("button");hb.id="hs";hb.textContent="History";hb.title="Earlier versions of this plan";hb.onclick=()=>openHistory();
+const hb=document.createElement("button");hb.id="hs";hb.textContent="History";hb.title="Earlier versions of this plan";hb.onclick=()=>{mn.style.display="none";openHistory()};hb.style.cssText="display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:4px 0;font:12px system-ui,sans-serif;cursor:pointer;text-align:left"; // History sits in the menu under the Save arrow
+const hdv=document.createElement("div");hdv.style.cssText="height:1px;background:#ddd;margin:4px 0";mn.prepend(hb,hdv);
 const sp=document.createElement("span");sp.style.cssText="width:1px;height:20px;background:#ccc";sp.id="sp";
 const udb=document.createElement("button");udb.textContent="Undo";udb.title="Undo the last change (Ctrl+Z)";udb.onclick=()=>undo();const rdb=document.createElement("button");rdb.textContent="Redo";rdb.title="Redo (Ctrl+Shift+Z)";rdb.onclick=()=>redo();
 const sp2=sp.cloneNode();sp2.id="sp2";const ur=document.createElement("span");ur.className="seg";ur.append(udb,rdb); // Undo and Redo are one joined pair
@@ -357,7 +358,7 @@ document.head.append(Object.assign(document.createElement("style"),{textContent:
 const ic=(b,k)=>{b.dataset.ic=k};
 mwrap.append(ta.querySelector("#sv"),mb,mn);
 const grow=document.createElement("span");grow.style.flex="1";
-ta.append(fnm,ub,sp,tyb,ur,hb,grow,nb,ob,sp2,ta.querySelector("#cp"),ta.querySelector("#dc"),mwrap,eb);document.body.prepend(ta); // bar: file name, (message note) | chart tools ... file tools | Copy, Discard, Save+arrow menu, Edit/View
+ta.append(fnm,ub,sp,tyb,ur,grow,nb,ob,sp2,ta.querySelector("#cp"),ta.querySelector("#dc"),mwrap,eb);document.body.prepend(ta); // bar: file name, (message note) | chart tools ... file tools | Copy, Discard, Save+arrow menu, Edit/View
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 ic(tyb,"types");ic(hb,"history");ic(udb,"undo");ic(rdb,"redo");ic(nb,"new");ic(ob,"open");ic(dcb,"discard");ic(cpb,"copy");ic(eb,"edit");
 // the one Save button shows the save state: Save, Saving..., Saved. With Autosave on: Autosaving..., Autosaved. After a conflict: Retry save
@@ -396,7 +397,8 @@ eb.onclick=async()=>{
 };
 document.getElementById("dc").onclick=async()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;await keepBefore("Before discard");location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.display=fh?"":"none";abo.style.display=fh||!window.showOpenFilePicker?"none":"";abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";hb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none";verUpd()};
+const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.display=fh?"":"none";abo.style.display=fh||!window.showOpenFilePicker?"none":"";abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=editing?"":"none";sp2.style.display="none";nb.style.display=ob.style.display=editing?"none":""; // New and Open are for view mode: leaving edit mode already settles unsaved changes
+ verUpd()};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
