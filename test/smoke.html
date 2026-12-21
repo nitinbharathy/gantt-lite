@@ -685,7 +685,7 @@ smoke("35 a named version from a clock ahead does not stop this browser's versio
 smoke("37 Preview shows a version read-only: the open plan and History stay as they are until Restore", async A => {
   A.edit(); renameLane(A, 1, "Keys");
   const before = (await openRows(A)).length, plan = A.js("serPlan()");
-  A.$("#vers .vrow").click();
+  A.$("#vers .vrow").click(); ok(!A.$("#vprev"), "clicking the row should not open a preview"); A.$("#vers .vrow .vpv").click();
   ok(A.$("#vprev svg"), "no preview chart");
   ok(!A.$("#vprev").textContent.includes("Keys"), "the preview shows the current plan, not the version");
   ok(/Your plan is unchanged/.test(A.$("#vprev").textContent), "no read-only note");
