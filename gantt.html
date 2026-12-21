@@ -253,6 +253,10 @@ const ser=()=>serPlan()+serVers(fileVers);
 /* ---------- version history helpers (top level so the tests can call them) ---------- */
 let curPid=typeof planId=="string"?planId:null; // legacy: a const planId already in the file is kept as it is on Save, never added. It only links old history to the file
 const stripPid=t=>t.replace(/^const planId=.*\n/m,""); // versions are stored without the legacy id
+// the plan's content as one string, so two texts that differ only in comments, key order, the editable flag or the legacy id count as the same plan
+const sortKeys=(k,v)=>v&&typeof v=="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v;
+const planKeys=new Map();
+const planKey=t=>{let k=planKeys.get(t);if(k!==undefined)return k;const r=parseRoadmap(t);if(r.error)k=t;else{const d=Object.assign({},r.data);delete d.editable;delete d.planId;delete d.versions;k=J(d,sortKeys)}if(planKeys.size>600)planKeys.clear();planKeys.set(t,k);return k};
 // one line on what changed from plan a (parsed data, or null) to plan b
 function sumDiff(a,b){
  if(!a)return "first version";
@@ -474,7 +478,7 @@ function snapshot(why,text,auto,key){ // the plan text and key are taken now; th
  try{
   const all=await vAll(key);if(all===null)return;
   const own=all.filter(r=>r.why!=="Named"),last=own[own.length-1],now=Date.now(); // a version imported from a file keeps its own time (maybe from another clock), so it does not count here
-  if(last&&last.text===text)return; // nothing new
+  if(last&&planKey(last.text)===planKey(text))return; // nothing new: the same plan as the newest version, even if comments or key order differ
   if(auto&&last&&now-last.t<10*60e3)return;
   const nr=parseRoadmap(text),pr=last?parseRoadmap(last.text):null;
   await vstore.put({k:key,t:now,why,text,sum:nr.error?"":sumDiff(pr&&!pr.error?pr.data:null,nr.data)});
@@ -610,7 +614,7 @@ const pinCurrent=async()=>{const c=findCur(await vAll(vkey()));return keepCurren
  const iv=setInterval(()=>{if(liveEl){const t=curStatus();if(liveEl.textContent!==t)liveEl.textContent=t}},1000);d.addEventListener("close",()=>clearInterval(iv));
  const vc=d.querySelector("#vc");
  // the newest version that is exactly the plan as it is now. It carries the Current tag; with none, the plan gets its own row on top
- const findCur=all=>{let t;try{t=stripVers(stripPid(serPlan()))}catch(e){return null}return all?all.slice().reverse().find(x=>x.text===t)||null:null};
+ const findCur=all=>{let t;try{t=stripVers(stripPid(serPlan()))}catch(e){return null}return all?all.slice().reverse().find(x=>x.text===t||planKey(x.text)===planKey(t))||null:null};
  const dl=dlFile;
  // Pin keeps a version in the file. With no file open there is nowhere to keep it, so Pin is off (a pinned one can still be unpinned)
  const pinItem=(on,sv)=>[on?"Remove version from file":sv?"Save changes and keep in file":"Save version in file",on?"unpin":sv?"pinsave":"pin",null,null,!on&&!fh?"Open or save a file first":""];

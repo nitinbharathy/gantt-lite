@@ -803,6 +803,17 @@ smoke("42 view mode: a dropdown in the header switches between the versions kept
   ok(A.$("#vsel").hidden, "hidden while editing");
 });
 
+smoke("43 a version whose plan is the same as the newest one is not kept, even if only comments differ", async A => {
+  A.edit(); renameLane(A, 1, "Same");
+  const plan = A.js("serPlan()"), snap = async t => { A.w.__t = t; await A.w.eval("snapshot('Saved', __t)"); await A.w.historyIdle(); };
+  await snap(plan); await A.w.historyOpen(); const n0 = rows(A).length; A.$("#vx").click();
+  ok(n0 >= 2, "test setup: Opened and Saved versions, got " + n0);
+  const withComment = plan.replace("const msColor", "// a new comment\nconst msColor"); ok(withComment !== plan, "test setup: text differs");
+  await snap(withComment); await snap(plan);
+  await A.w.historyOpen(); same(rows(A).length, n0, "no new version for the same plan"); A.$("#vx").click();
+  await snap(plan.replace("Same", "Different")); await A.w.historyOpen(); same(rows(A).length, n0 + 1, "a real change is still kept"); A.$("#vx").click();
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
