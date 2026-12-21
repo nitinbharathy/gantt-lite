@@ -781,6 +781,28 @@ smoke("41 pinning the current version with unsaved changes saves them first, wit
   A.$("#vx").click();
 });
 
+smoke("42 view mode: a dropdown in the header switches between the versions kept in the file", async A => {
+  ok(A.$("#vsel").hidden, "no versions in the page's own data: the dropdown should be hidden");
+  const old = OTHER.slice(OTHER_HEAD.length).replace('title="Other plan"', 'title="Older plan"');
+  const h = fakeFile("vv.js", OTHER + "const versions=[\n {t:1700000000000,name:\"Kickoff\",text:" + JSON.stringify(old) + "},\n {t:1700000100000,name:\"\",text:" + JSON.stringify(old.replace("Older plan", "Newer plan")) + "}\n];\n");
+  stubPickers(A, h);
+  A.edit(); A.$("#op").click(); await until(() => A.js("model.title") === "Other plan");
+  ok(A.$("#vsel").hidden, "hidden while editing");
+  A.w.eval("fileVers.push({t:1700000200000,name:'Same as now',text:serPlan()})"); A.btn("View").click(); await until(() => !A.$("#vsel").hidden);
+  same([...A.$("#vsel").options].map(o => o.textContent.split(" \u00b7 ")[0].replace(/^(Today|Yesterday|\d+ \w+) .*/, "date")), ["Current plan", "date", "Kickoff"], "newest first, named ones by name");
+  const pick = v => { A.$("#vsel").value = v; A.change(A.$("#vsel")); };
+  pick("0"); same(A.js("document.getElementById('h').textContent"), "Older plan", "heading shows the old version");
+  ok(!A.$("#vbn").hidden, "the read-only note should show");
+  A.$("#vbk").click(); same(A.js("document.getElementById('h').textContent"), "Other plan", "Back to current restores the plan");
+  ok(A.$("#vbn").hidden && A.$("#vsel").value === "-1", "banner hidden, dropdown on Current");
+  pick("1"); same(A.js("document.getElementById('h').textContent"), "Newer plan", "second version");
+  ok(A.btn("Edit").disabled, "Edit is off while an earlier version is shown");
+  A.$("#vbk").click(); ok(!A.btn("Edit").disabled, "Edit is back on the current plan");
+  A.btn("Edit").click(); await until(() => A.js("editing"));
+  same(A.js("document.getElementById('h').textContent"), "Other plan", "Edit starts from the current plan");
+  ok(A.$("#vsel").hidden, "hidden while editing");
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {

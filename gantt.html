@@ -31,8 +31,13 @@ button{font:12px system-ui,sans-serif;padding:4px 8px;cursor:pointer}
 #tbar button[data-ic]{display:inline-flex;align-items:center;justify-content:center;gap:5px}
 #tbar button[data-ic]::before{content:"";width:14px;height:14px;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
 #st{position:absolute;top:calc(100% + 8px);right:24px;max-width:380px;padding:4px 10px;border-radius:10px;font:12px system-ui,sans-serif;color:var(--mute);background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,35,40,.12);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}#st:empty{display:none}#st.dirty{color:#d1242f}
+#vsel{font:12px system-ui,sans-serif;height:28px;padding:0 8px;max-width:300px;color:var(--ink);background:#fff;border:1px solid rgba(31,35,40,.25);border-radius:7px;cursor:pointer}
+#vsel:hover{border-color:rgba(31,35,40,.45)}#vsel:focus-visible,#vbk:focus-visible{outline:2px solid #0969da;outline-offset:1px}
+#vbn:not([hidden]){display:inline-flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;padding:0 3px 0 12px;font:12px system-ui,sans-serif;color:#7d4e00;background:#fff8c5;border:1px solid #e3c14f;border-radius:999px}
+#vbk{height:22px;padding:0 10px;font:600 12px system-ui,sans-serif;color:#7d4e00;background:#fff;border:1px solid #e3c14f;border-radius:999px;cursor:pointer}
+#vbk:hover{background:#fff1a8}
 </style></head><body>
-<h1 id="h"></h1>
+<div id="hr" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px"><h1 id="h" style="margin:0"></h1><select id="vsel" aria-label="Version" title="Switch between the versions kept in this file" hidden></select><span id="vbn" hidden>Viewing an earlier version, read-only<button id="vbk">Back to current</button></span></div>
 <div id="cw"></div>
 <div id="pn"></div>
 <label id="lb" style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:12px 0 0"></label>
@@ -285,11 +290,42 @@ function vWhen(t,now=Date.now()){
  return (diff==0?"Today":diff==1?"Yesterday":d.toLocaleDateString([],{day:"numeric",month:"short"}))+" "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
 }
 
+/* ---------- view mode: switch between the versions kept in the file ---------- */
+let verShown=null,verKeep=null,verIdx=-1; // verShown: the model of an earlier version while one is on screen. verKeep: the current plan's model and layout, put back by verBack
+const verSel=document.getElementById("vsel"),verBn=document.getElementById("vbn");
+function verBack(){
+ if(verShown&&model===verShown&&verKeep){({model,W,RH,mw,x,END}=verKeep);chrome();render()}
+ verShown=verKeep=null;verIdx=-1;verUpd();
+}
+function verGo(i){ // i: index into fileVers, or -1 for the current plan
+ if(i<0){verBack();return}
+ const v=fileVers[i],r=v&&parseRoadmap(v.text);
+ if(!r||r.error||!r.data||!Array.isArray(r.data.lanes)){verUpd();return}
+ if(!verShown||model!==verShown)verKeep={model,W,RH,mw,x,END};
+ setModel(r.data);verShown=model;verIdx=i;chrome();render();verUpd();
+}
+function verUpd(){
+ if(verShown&&model!==verShown){verShown=verKeep=null;verIdx=-1} // another file was opened meanwhile
+ const show=!editing&&fileVers.length>0;
+ verSel.hidden=!show;verBn.hidden=!(show&&verShown);
+ const e=document.getElementById("eb");if(e){e.disabled=!!verShown;if(verShown)e.title="Go back to the current plan to edit it";else if(e.title.startsWith("Go back"))e.title=""}
+ if(!show)return;
+ verSel.textContent="";
+ const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;verSel.append(o)};
+ add(-1,"Current plan");
+ const now=stripPid(serPlan());
+ fileVers.map((v,i)=>[v,i]).filter(([v])=>stripPid(v.text)!==now).sort((a,b)=>b[0].t-a[0].t).forEach(([v,i])=>add(i,v.name?v.name+" \u00b7 "+vWhen(v.t):vWhen(v.t)));
+ verSel.value=String(verShown?verIdx:-1);
+}
+verSel.onchange=()=>verGo(+verSel.value);
+document.getElementById("vbk").onclick=verBack;
+verUpd();
+
 /* ---------- editing (feature flag: editable in roadmap.js; view mode until Edit is clicked) ---------- */
 if(editable){
 const pn=document.getElementById("pn");
 let fh=null,dirty=false;
-const eb=document.createElement("button");eb.textContent="Edit";const ub=document.createElement("span");ub.id="st"; // messages show as a small note under the toolbar, so they never change its width
+const eb=document.createElement("button");eb.id="eb";eb.textContent="Edit";const ub=document.createElement("span");ub.id="st"; // messages show as a small note under the toolbar, so they never change its width
 const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
 const ta=document.createElement("div");ta.id="tbar";ta.style.cssText="position:relative;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-24px -24px 12px;padding:8px 24px;background:#f6f8fa;border-bottom:1px solid #d0d7de";
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv">Save</button>`;
@@ -340,6 +376,7 @@ function ask3(msg){return new Promise(res=>{
  document.body.append(d);d.showModal();d.querySelector("[value=save]").focus();
 })}
 eb.onclick=async()=>{
+ verBack(); // editing always starts from the current plan
  if(editing&&dirty&&auto&&fh&&!conflict){clearTimeout(at);while(saving)await new Promise(r=>setTimeout(r,50));await save(true)} // Autosave is on: write the pending change now instead of asking
  if(editing&&dirty){ // leaving edit mode with unsaved changes: ask first
   const a=await ask3("You have unsaved changes.");
@@ -355,7 +392,7 @@ eb.onclick=async()=>{
 };
 document.getElementById("dc").onclick=async()=>{if(!dirty){st.textContent="Nothing to discard";return}if(confirm("Discard unsaved changes?")){dirty=false;await keepBefore("Before discard");location.reload()}};
 const st=ub;
-const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.display=fh?"":"none";abo.style.display=fh||!window.showOpenFilePicker?"none":"";abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";hb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none"};
+const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.color=fh?"":"var(--mute)";fnm.style.fontWeight=fh?"":"400";fnm.title=fh?"Open file: "+fh.name:"";const hh=document.getElementById("h");hh.style.cursor=editing?"text":"";hh.title=editing?"Click to edit the heading":"";dcb.style.visibility=editing&&dirty?"":"hidden";dcb.style.display=svb.style.display=mwrap.style.display=cpb.style.display=editing?"":"none";if(!editing)mn.style.display="none";abx.disabled=!(fh&&window.showOpenFilePicker);abl.style.display=fh?"":"none";abo.style.display=fh||!window.showOpenFilePicker?"none":"";abl.style.opacity=abx.disabled?".5":"";abl.title=abx.disabled?"Open a file to turn Autosave on":"Save 1.5 s after each change to the open file";svUpd();tyb.style.display=editing?"":"none";hb.style.display=editing?"":"none";ur.style.display=editing?"":"none";sp.style.display=sp2.style.display=editing?"":"none";nb.style.display=editing?"":"none";verUpd()};
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
@@ -665,7 +702,7 @@ function applyData(d){
  clearTimeout(ct);ct=null;undoS=[];redoS=[];selAt=null;cur=snap0();saved=cur;
  sel=null;selL=null;typesOpen=false;
  openText=serPlan();openSnapped=false;
- setDirty(false);render();panel();
+ setDirty(false);render();panel();verUpd();
 }
 // read a handle, parse it, apply it and make it the file Save writes to. ask: confirm before replacing unsaved edits (else skip then)
 async function loadHandle(h,ask){
