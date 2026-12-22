@@ -330,6 +330,7 @@ if(editable){
 const pn=document.getElementById("pn");
 let fh=null,dirty=false;
 const eb=document.createElement("button");eb.id="eb";eb.textContent="Edit";const ub=document.createElement("span");ub.id="st"; // messages show as a small note under the toolbar, so they never change its width
+const fst=document.createElement("span");fst.id="fst";fst.setAttribute("aria-live","polite");fst.style.cssText="font:12px system-ui,sans-serif;white-space:nowrap;color:var(--mute)"; // the one plain-language state of the file, next to its name
 const fnm=document.createElement("span");fnm.style.cssText="font:600 12px system-ui,sans-serif;width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
 const ta=document.createElement("div");ta.id="tbar";ta.style.cssText="position:relative;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-24px -24px 12px;padding:8px 24px;background:#f6f8fa;border-bottom:1px solid #d0d7de";
 ta.innerHTML=`<button id="dc">Discard</button><button id="cp" title="Copy the data to the clipboard, to paste into roadmap.js by hand">Copy data</button><button id="sv">Save</button>`;
@@ -358,7 +359,7 @@ document.head.append(Object.assign(document.createElement("style"),{textContent:
 const ic=(b,k)=>{b.dataset.ic=k};
 mwrap.append(ta.querySelector("#sv"),mb,mn);
 const grow=document.createElement("span");grow.style.flex="1";
-ta.append(fnm,ub,sp,tyb,ur,grow,nb,ob,sp2,ta.querySelector("#cp"),ta.querySelector("#dc"),mwrap,eb);document.body.prepend(ta); // bar: file name, (message note) | chart tools ... file tools | Copy, Discard, Save+arrow menu, Edit/View
+ta.append(fnm,fst,ub,sp,tyb,ur,grow,nb,ob,sp2,ta.querySelector("#cp"),ta.querySelector("#dc"),mwrap,eb);document.body.prepend(ta); // bar: file name, (message note) | chart tools ... file tools | Copy, Discard, Save+arrow menu, Edit/View
 const dcb=ta.querySelector("#dc"),cpb=ta.querySelector("#cp"),svb=ta.querySelector("#sv");
 ic(tyb,"types");ic(hb,"history");ic(udb,"undo");ic(rdb,"redo");ic(nb,"new");ic(ob,"open");ic(dcb,"discard");ic(cpb,"copy");ic(eb,"edit");
 // the one Save button shows the save state: Save, Saving..., Saved. With Autosave on: Autosaving..., Autosaved. After a conflict: Retry save
@@ -369,6 +370,7 @@ function svUpd(){
  else if(dirty){t=live?"Autosaving…":"Save";col="background:#ddf4ff;color:#0969da;border-color:#54aeff"}
  else{t=!fh?"Save":live?"Autosaved":"Saved";on=false}
  svb.textContent=t;ic(svb,saving?"saving":!on?(fh?"saved":"save"):"save");svb.disabled=!on;svb.style.cssText="width:118px;"+col;
+ {const t=statusText();fst.textContent=t;fst.style.display=editing?"":"none";fst.style.color=bad?"#cf222e":dirty&&!(auto&&fh)?"#9a6700":""}
  svb.title=bad?CONFLICT:live?"Autosave is on. Click to save now (Ctrl+S)":"Save to the open file (Ctrl+S)";
 }
 // three-way prompt in a small dialog: resolves to "save", "discard" or "stay" (Escape = stay)
@@ -402,6 +404,13 @@ const upd=()=>{fnm.textContent=fh?fh.name:"roadmap.js (read-only)";fnm.style.col
 /* ---------- undo / redo: whole-state snapshots, one per gesture ---------- */
 const MAXU=200,snap0=()=>J([lanes,kinds],(k,v)=>k=="row"||k=="lines"?undefined:v);
 let cur=snap0(),saved=cur,undoS=[],redoS=[],ct=null;
+// where the plan stands, in plain words. The header and the top History row both show it
+function statusText(){
+ if(!fh)return isNew?"New plan, not saved to a file yet":"No file open: open or save one to keep your changes";
+ if(conflict)return "Autosave paused: the file changed on disk";
+ if(dirty)return auto?(saving?"Autosaving…":"Unsaved changes · saving after your next pause"):"Unsaved changes · Autosave is off";
+ return "Saved"+(lastMod?" · "+vWhen(lastMod):"");
+}
 let isNew=false,saving=false,lastMod=null,auto=false,at=null,conflict=false,openText=null,openSnapped=true,wantAuto=false; // lastMod: lastModified of the file as last read or written here. auto: Autosave on. conflict: file changed on disk
 const CONFLICT="File changed on disk. Not saved. Reload (Discard) or Save to overwrite";
 const setDirty=d=>{dirty=d;if(d&&!openSnapped){openSnapped=true;snapshot("Opened",openText)}st.textContent=d&&conflict?CONFLICT:"";st.className=d?"dirty":"";upd();if(d)autoSched();else{clearTimeout(at);at=null}};
@@ -606,12 +615,7 @@ const pinCurrent=async()=>{const c=findCur(await vAll(vkey()));return keepCurren
  d.querySelector("#vh").textContent=fh?"Version history for "+fh.name+(auto?" · Autosave on":""):"Version history";
  const vl=d.querySelector("#vl"),mk=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=f;return b},btnLike=(el,label,f)=>{el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label",label);el.addEventListener("keydown",e=>{if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();e.stopPropagation();f()}})};
 // the plan as it is now: where it stands, kept up to date while this window is open
- const curStatus=()=>{
-  if(!fh)return isNew?"New plan, not saved to a file yet":"No file open: open or save one to keep your changes";
-  if(conflict)return "Autosave paused: the file changed on disk";
-  if(dirty)return auto?(saving?"Autosaving…":"Unsaved changes · saving after your next pause"):"Unsaved changes · Autosave is off";
-  return "Saved"+(lastMod?" · "+vWhen(lastMod):"");
- };
+ const curStatus=statusText;
  let liveEl=null;
  const iv=setInterval(()=>{if(liveEl){const t=curStatus();if(liveEl.textContent!==t)liveEl.textContent=t}},1000);d.addEventListener("close",()=>clearInterval(iv));
  const vc=d.querySelector("#vc");

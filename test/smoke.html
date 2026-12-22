@@ -822,6 +822,18 @@ smoke("44 History is in the menu under the Save arrow and opens from there", asy
   A.$("#eb").click(); await until(() => A.js("editing") === false); ok(shown("#nw") && shown("#op"), "New and Open are not visible in view mode");
 });
 
+smoke("45 the header says in words where the plan stands", async A => {
+  ok(A.$("#fst").getBoundingClientRect().width === 0, "the state line shows in view mode");
+  A.edit(); ok(/No file open/.test(A.$("#fst").textContent), "no file: " + A.$("#fst").textContent);
+  const h = fakeFile("words.js", OTHER); stubPickers(A, h);
+  A.$("#op").click(); await until(() => !A.$("#as").disabled);
+  ok(/^Saved/.test(A.$("#fst").textContent), "file open, clean: " + A.$("#fst").textContent);
+  await renameLaneSure(A, 1, "Edited"); await until(() => saveBtnShown(A));
+  same(A.$("#fst").textContent, "Unsaved changes · Autosave is off", "dirty, Autosave off");
+  A.$("#sv").click(); await until(() => h.writes === 1 && isSaved(A));
+  ok(/^Saved/.test(A.$("#fst").textContent), "after Save: " + A.$("#fst").textContent);
+});
+
 (async () => {
   let pass = 0, fails = [];
   for (const t of tests) {
